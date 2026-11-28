@@ -53,6 +53,7 @@ DEFAULTS: dict = {
         "longitude": 116.31,
         "timezone": "Asia/Shanghai",
         "refresh_minutes": 10,
+        "auto_location": False,
     },
     "audio": {
         "enabled": True,
@@ -72,6 +73,9 @@ DEFAULTS: dict = {
         "fullscreen": True,
         "browser": "auto",
         "browser_profile": "%LOCALAPPDATA%\\EndfieldHUD\\browser",
+    },
+    "power": {
+        "total_estimate": False,
     },
     "ui": {
         "show_power": False,

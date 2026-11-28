@@ -204,6 +204,11 @@ class Collector:
                 cpu_temp_source = "mahm"
         if cpu["temp_max"] is None and cpu["temp"] is not None:
             cpu["temp_max"] = cpu["temp"]
+        if cpu["temp"] is None and cpu["temp_max"] is not None:
+            # Some CPUs expose only a maximum/core sensor. Use it rather than
+            # leaving the package temperature blank.
+            cpu["temp"] = cpu["temp_max"]
+            cpu_temp_source = "sensor"
         if cpu["power"] is None and mahm["ok"]:
             cpu["power"] = self._value(mahm["entries"], name="CPU power", src_id=0x100)
         if cpu["clock"] is None and mahm["ok"]:
@@ -251,10 +256,20 @@ class Collector:
         battery_power = sensor.get("battery_power_w") if sensor.get("ok") else None
         if battery_power is not None and float(battery_power) > 0:
             # Only a real battery discharge reading is a measured system load.
-            # Windows has no universal AC wall-power sensor, so AC systems
-            # intentionally show "--" instead of a fabricated total.
             total_power = round(float(battery_power), 1)
             total_power_source = "battery"
+        elif (
+            cpu.get("power") is not None
+            and gpu and gpu.get("power") is not None
+            and bool((self.cfg.get("power") or {}).get("total_estimate", False))
+        ):
+            # Local/full build only: a clearly-labelled system estimate.
+            # Public builds leave this disabled and show no total.
+            cpu_gpu = float(cpu["power"]) + float(gpu["power"])
+            ram_gb = float(ram.get("total_mb") or 0) / 1024.0
+            platform_w = 12.0 + ram_gb * 0.35 + 8.0
+            total_power = round(cpu_gpu + platform_w, 1)
+            total_power_source = "estimate"
 
         now = time.time()
         if now - self._proc_count_at > 5:

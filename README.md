@@ -8,10 +8,10 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Download](https://img.shields.io/badge/download-Setup%201.2.6-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.6/EndfieldHUD-Setup-1.2.6.exe)
+[![Download](https://img.shields.io/badge/download-Setup%201.2.7-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.7/EndfieldHUD-Setup-1.2.7.exe)
 [![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
 
-[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.6/EndfieldHUD-Setup-1.2.6.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.7/EndfieldHUD-Setup-1.2.7.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
 </div>
 
@@ -21,7 +21,7 @@
 
 ### 安装版
 
-[**⬇ EndfieldHUD-Setup-1.2.6.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.6/EndfieldHUD-Setup-1.2.6.exe)
+[**⬇ EndfieldHUD-Setup-1.2.7.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.7/EndfieldHUD-Setup-1.2.7.exe)
 
 - 双击安装，一次 UAC
 - 自动安装 HUD 和传感器服务
@@ -125,7 +125,7 @@
 从 GitHub Release 下载安装程序：
 
 ```text
-EndfieldHUD-Setup-1.2.6.exe
+EndfieldHUD-Setup-1.2.7.exe
 ```
 
 双击运行，Windows UAC 弹窗选择“是”。安装程序会自动：
@@ -181,7 +181,8 @@ EndfieldHUD-Setup-1.2.6.exe
 
 - 服务只监听 `127.0.0.1`
 - 没有账号、没有遥测、没有使用数据上传
-- 天气请求只把配置中的经纬度发送给 Open-Meteo
+- 天气请求只把经纬度发送给 Open-Meteo
+- 首次启动会用 IP 近似定位一次，之后缓存本地；不登录、不上传账号数据
 - 传感器数据只在本机读取和显示
 
 详见 [PRIVACY.md](PRIVACY.md)。

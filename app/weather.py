@@ -113,12 +113,83 @@ class Weather:
         self._thread: threading.Thread | None = None
         self._last_ok = 0.0
         self._last_try = 0.0
+        self._located = False
         self._data = {
-            "ok": False, "stale": True, "city": cfg.get("city", "北京"),
+            "ok": False, "stale": True, "city": cfg.get("city", ""),
             "text": "同步中", "icon": "overcast", "temp": None,
             "error": None, "updated": None, "days": [],
         }
         self._load_cache()
+
+    def _locate(self) -> None:
+        """Resolve an approximate location from the public IP once.
+
+        Used by the public build so a fresh install does not show a
+        hard-coded Beijing location.  The result is cached locally.
+        """
+        cache_path = self.work_dir / "location.json"
+        try:
+            cached = json.loads(cache_path.read_text(encoding="utf-8"))
+            if cached.get("latitude") is not None and cached.get("longitude") is not None:
+                self._apply_location(cached)
+                return
+        except Exception:
+            pass
+
+        endpoints = (
+            ("https://ipwho.is/", "ipwho"),
+            ("https://ipapi.co/json/", "ipapi"),
+        )
+        for url, kind in endpoints:
+            try:
+                request = urllib.request.Request(url, headers={"User-Agent": "EndfieldHUD/1.0 (+local)"})
+                with urllib.request.urlopen(request, timeout=8) as response:
+                    raw = json.loads(response.read().decode("utf-8"))
+                if kind == "ipwho" and not raw.get("success", False):
+                    continue
+                if kind == "ipapi" and raw.get("error"):
+                    continue
+                lat = raw.get("latitude")
+                lon = raw.get("longitude")
+                if lat is None or lon is None:
+                    continue
+                city = str(raw.get("city") or "").strip()
+                region = str(raw.get("region") or "").strip()
+                tz = raw.get("timezone") or {}
+                if isinstance(tz, dict):
+                    tz = tz.get("id")
+                data = {
+                    "city": city,
+                    "region": region,
+                    "latitude": float(lat),
+                    "longitude": float(lon),
+                    "timezone": tz or self.cfg.get("timezone", "Asia/Shanghai"),
+                }
+                self._apply_location(data)
+                try:
+                    cache_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+                except Exception:
+                    pass
+                return
+            except Exception as exc:  # noqa: BLE001
+                LOG.warning("geolocation via %s failed: %s", url, exc)
+        raise RuntimeError("无法自动定位，请手动设置天气城市")
+
+    def _apply_location(self, data: dict) -> None:
+        city = str(data.get("city") or "").strip()
+        region = str(data.get("region") or "").strip()
+        label = city
+        if region and region != city:
+            label = f"{city} · {region}" if city else region
+        if not label:
+            label = "自动定位"
+        self.cfg["city"] = label
+        self.cfg["latitude"] = float(data["latitude"])
+        self.cfg["longitude"] = float(data["longitude"])
+        if data.get("timezone"):
+            self.cfg["timezone"] = str(data["timezone"])
+        self._data["city"] = label
+        self._located = True
 
     def _load_cache(self) -> None:
         try:
@@ -162,8 +233,12 @@ class Weather:
         self._last_try = time.time()
 
     def refresh(self) -> bool:
-        lat = self.cfg["latitude"]
-        lon = self.cfg["longitude"]
+        if self.cfg.get("auto_location") and not self._located:
+            self._locate()
+        lat = self.cfg.get("latitude")
+        lon = self.cfg.get("longitude")
+        if lat is None or lon is None:
+            raise RuntimeError("天气坐标未设置")
         params = {
             "latitude": lat,
             "longitude": lon,
@@ -217,7 +292,7 @@ class Weather:
         data = {
             "ok": True,
             "stale": False,
-            "city": self.cfg.get("city", "北京"),
+            "city": self.cfg.get("city", ""),
             "temp": current["temperature_2m"],
             "feels": current["apparent_temperature"],
             "humidity": current["relative_humidity_2m"],
