@@ -8,12 +8,36 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Download](https://img.shields.io/badge/download-v1.2.2-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.2)
+[![Download](https://img.shields.io/badge/download-Setup%201.2.2-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/EndfieldHUD-Setup-1.2.2.exe)
 [![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
 
-[下载最新测试版](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.2) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+[⬇ 下载安装版（推荐）](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/EndfieldHUD-Setup-1.2.2.exe) · [下载便携版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/ENDFIELD-HUD-Portable-1.2.2.zip) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
 </div>
+
+---
+
+## 下载哪一个？
+
+### 普通用户请下载安装版
+
+[**⬇ EndfieldHUD-Setup-1.2.2.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/EndfieldHUD-Setup-1.2.2.exe)
+
+- 双击安装，一次 UAC
+- 自动安装 HUD 和传感器服务
+- 自动创建桌面/开始菜单快捷方式
+- 会自动启动 HUD
+- **第一次使用就选这个**
+
+### 不想安装才选便携版
+
+[ENDFIELD-HUD-Portable-1.2.2.zip](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/ENDFIELD-HUD-Portable-1.2.2.zip)
+
+- 解压后手动运行
+- CPU 温度/功耗需要额外运行 `安装传感器服务.bat`
+- 适合移动硬盘、绿色版用户
+
+> **不确定选哪个？选安装版。** 两个文件功能相同，安装版只是替你完成了传感器注册、快捷方式和路径配置。
 
 ---
 
