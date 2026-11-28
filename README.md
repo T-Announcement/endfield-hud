@@ -4,14 +4,14 @@
 
 **把一块副屏，变成终末地工业终端的监控界面。**
 
-黄 / 白 / 黑的轻工业科幻视觉 · 常驻副屏 · 本地运行 · 便携免安装
+黄 / 白 / 黑的轻工业科幻视觉 · 常驻副屏 · 本地运行 · 一键安装
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Portable](https://img.shields.io/badge/portable-yes-F2B400?style=flat-square)](#快速开始)
+[![Download](https://img.shields.io/badge/download-v1.2.0-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.0)
 [![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
 
-[下载最新测试版](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.1.1) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+[下载最新测试版](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.0) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
 </div>
 
@@ -108,41 +108,40 @@
 - Chrome 或 Edge
 - 建议两块显示器；单屏也可以改配置把 HUD 放到主屏
 
-### 下载
+### 下载安装（推荐）
 
-从 GitHub Release 下载便携包：
-
-```text
-ENDFIELD-HUD-Portable-1.1.1.zip
-```
-
-解压到一个普通目录，例如：
+从 GitHub Release 下载安装程序：
 
 ```text
-D:\Apps\EndfieldHUD
+EndfieldHUD-Setup-1.2.0.exe
 ```
 
-**不要只复制 exe**，它需要旁边的 `_internal` 和 `tools` 目录。
+双击运行，Windows UAC 弹窗选择“是”。安装程序会自动：
 
-### 运行
+1. 安装 HUD 到当前用户目录
+2. 安装并启动最高权限的传感器服务
+3. 创建桌面和开始菜单快捷方式
+4. 启动 ENDFIELD HUD
 
-1. 右键 ZIP → 属性 → 如有“解除锁定”，勾选并确定。
-2. 解压。
-3. 双击 `EndfieldHUD.exe`。
+安装完成后，CPU 温度、功耗、频率和总功率应该直接可用，不需要再手动运行任何 BAT。
 
-首次启动会显示新手教程。
+### 便携版
 
-### 传感器（可选）
+如果不希望安装，也可以下载：
 
-CPU 温度和功耗需要传感器服务：
+```text
+ENDFIELD-HUD-Portable-1.2.0.zip
+```
+
+解压后先运行：
 
 ```text
 安装传感器服务.bat
 ```
 
-右键 **以管理员身份运行**，允许 UAC，然后重启 HUD。
+右键 **以管理员身份运行**，然后再打开 `EndfieldHUD.exe`。
 
-不想安装也可以直接使用；只是 CPU 温度 / 功耗可能显示不全。
+首次启动会显示新手教程。
 
 ### 退出
 

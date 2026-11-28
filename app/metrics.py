@@ -208,6 +208,15 @@ class Collector:
             cpu["power"] = self._value(mahm["entries"], name="CPU power", src_id=0x100)
         if cpu["clock"] is None and mahm["ok"]:
             cpu["clock"] = self._value(mahm["entries"], name="CPU clock", src_id=0xA0, global_only=True)
+        if cpu["clock"] is None:
+            # Universal fallback: Windows exposes the current logical CPU
+            # frequency even when the elevated sensor bridge is unavailable.
+            try:
+                freq = psutil.cpu_freq()
+                if freq and freq.current and freq.current > 0:
+                    cpu["clock"] = round(freq.current, 0)
+            except Exception:
+                pass
 
         monitors = wininfo.list_monitors()
         selected_index = wininfo.screen_index(self.fps_screen)
