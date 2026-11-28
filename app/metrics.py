@@ -278,6 +278,9 @@ class Collector:
             "power": power,
             "total_power": total_power,
             "total_power_source": total_power_source,
+            "ui": {
+                "show_power": bool((self.cfg.get("ui") or {}).get("show_power", False)),
+            },
             "fps": fps,
             "uptime_s": int(time.time() - psutil.boot_time()),
             "boot_time": round(psutil.boot_time(), 0),

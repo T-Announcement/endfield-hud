@@ -8,10 +8,10 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Download](https://img.shields.io/badge/download-Setup%201.2.4-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.4/EndfieldHUD-Setup-1.2.4.exe)
+[![Download](https://img.shields.io/badge/download-Setup%201.2.5-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.5/EndfieldHUD-Setup-1.2.5.exe)
 [![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
 
-[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.4/EndfieldHUD-Setup-1.2.4.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.5/EndfieldHUD-Setup-1.2.5.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
 </div>
 
@@ -21,7 +21,7 @@
 
 ### 安装版
 
-[**⬇ EndfieldHUD-Setup-1.2.4.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.4/EndfieldHUD-Setup-1.2.4.exe)
+[**⬇ EndfieldHUD-Setup-1.2.5.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.5/EndfieldHUD-Setup-1.2.5.exe)
 
 - 双击安装，一次 UAC
 - 自动安装 HUD 和传感器服务
@@ -50,15 +50,13 @@
 - 时间、日期、日出日落
 - 天气、空气质量、未来几天预报
 - 日历、日程、重要性与提醒
-- CPU / GPU 负载、温度、功耗、频率
+- CPU / GPU 负载、温度、频率
 - 内存、显存、硬盘分区
 - 游戏帧率 / 显示器刷新率
 - 系统音频频谱、网络状态
-- 运行时长与系统总功耗
+- 运行时长
 
 窗口会自动适配横屏与竖屏。
-
-![ENDFIELD HUD 竖屏预览](docs/preview_portrait.png)
 
 ---
 
@@ -74,8 +72,6 @@
 - **等宽编号与全大写标签**：像设备编号、工单和状态码，而不是普通 App 标题。
 - **数据优先**：数字、条形、曲线先出现，装饰只负责建立秩序感。
 
-![显示器选择与刷新率](docs/screen_selector_display2.png)
-
 ---
 
 ## 功能一览
@@ -87,12 +83,12 @@
 | **天气与日程轮换** | 右上角手动切换；自动轮换可选 1 / 3 / 5 / 10 / 15 / 30 分钟 |
 | **日程日历** | 月历、翻月、点击日期查看；红 = 重要，黄 = 一般；完成 / 待完成 / 未完成状态 |
 | **日程提醒** | 提前天/时/分、提醒次数、重复间隔；到点自动切到日程栏并提示 |
-| **中央处理器** | 占用、封装温度、功耗、峰值频率、90 秒曲线、每核心占用 |
-| **图形处理器** | 占用、核心温度、功耗、频率、90 秒曲线 |
+| **中央处理器** | 占用、封装温度、峰值频率、90 秒曲线、每核心占用 |
+| **图形处理器** | 占用、核心温度、频率、90 秒曲线 |
 | **温度** | CPU / GPU 温度总览，接近阈值变色 |
 | **内存与存储** | RAM / VRAM / 各硬盘分区占用 |
 | **帧率 / 刷新率** | 有三维程序时显示 FPS，没有时显示刷新率；右上角选择显示器 |
-| **运行状态** | 运行时长、启动时间、系统总功耗 |
+| **运行状态** | 运行时长、启动时间 |
 | **系统音频** | 实时频谱与输出电平 |
 | **网络** | 上下行速度、无线网络名称、信号质量与频段、延迟、链路速率、网络地址 |
 | **新手教程** | 首次启动逐栏高亮介绍；顶栏 `?` 可重看 |
@@ -129,7 +125,7 @@
 从 GitHub Release 下载安装程序：
 
 ```text
-EndfieldHUD-Setup-1.2.4.exe
+EndfieldHUD-Setup-1.2.5.exe
 ```
 
 双击运行，Windows UAC 弹窗选择“是”。安装程序会自动：
@@ -139,7 +135,7 @@ EndfieldHUD-Setup-1.2.4.exe
 3. 创建桌面和开始菜单快捷方式
 4. 启动 ENDFIELD HUD
 
-安装完成后，CPU 温度和频率通常可以直接可用；CPU 功耗和系统总功耗取决于机器是否提供真实传感器，程序不做估算。
+安装完成后，CPU 温度和频率通常可以直接可用。
 
 首次启动会显示新手教程。
 
@@ -161,10 +157,7 @@ EndfieldHUD-Setup-1.2.4.exe
 - 传感器任务以 **SYSTEM** 身份在开机时运行，不依赖安装时的用户账户
 - CPU 频率在传感器不可用时，会回退到 Windows 当前逻辑频率
 - CPU 封装温度在驱动不可用时，会尝试 ACPI 热区回退
-- CPU 功耗没有真实传感器时显示 `--`，不使用 TDP 估算
-- 系统总功耗只在电池供电且有放电读数时显示实际值（`BATT`）；交流供电没有通用墙插传感器时显示 `--`
-- **Windows 没有通用的墙插功率传感器，精确的交流总功耗需要墙插功率计或支持功耗读数的电源**
-- CPU 封装温度 / 功耗依赖主板、驱动和 Windows 安全策略；极少数机型（尤其启用了内存完整性、核心隔离或厂商锁定传感器）仍可能读不到
+- CPU 封装温度依赖主板、驱动和 Windows 安全策略；极少数机型（尤其启用了内存完整性、核心隔离或厂商锁定传感器）仍可能读不到
 - 读不到时，HUD 会继续显示 CPU 占用、显卡数据和网络等信息，不会崩溃
 - 传感器桥是单个后台进程，约每秒采样一次；HUD 没有云端心跳、没有常驻更新器
 

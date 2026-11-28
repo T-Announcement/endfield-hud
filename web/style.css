@@ -795,7 +795,9 @@ body.idle { cursor: none; }
   width: 1px;
   background: rgba(16, 16, 16, 0.22);
 }
+#cpu-power-row[hidden], #runtime-boot-power[hidden] { display: none !important; }
 .runtime-boot .boot-label { line-height: 1; }
+
 .runtime-boot .power-label {
   text-align: right;
   font-size: 10.5px;

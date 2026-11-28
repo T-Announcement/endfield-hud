@@ -2,6 +2,7 @@
   "use strict";
 
   const $ = (id) => document.getElementById(id);
+  const CAPTURE_MODE = new URLSearchParams(location.search).has("capture");
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const num = (v) => (v === null || v === undefined || Number.isNaN(Number(v)) ? null : Number(v));
   const fmt = (v, digits = 0) => {
@@ -430,6 +431,9 @@
     if (!system || system.ts === lastSysTs) return;
     lastSysTs = system.ts;
     const cpu = system.cpu || {};
+    const showPower = Boolean(system.ui && system.ui.show_power);
+    $("cpu-power-row").hidden = !showPower;
+    $("runtime-boot-power").hidden = !showPower;
     const gpu = system.gpu || {};
     const ram = system.ram || {};
 
@@ -1358,12 +1362,12 @@
     {
       selector: "#cpu-panel",
       title: "中央处理器",
-      body: "显示处理器占用、温度、功耗、频率和最近负载曲线。",
+      body: "显示处理器占用、温度、频率和最近负载曲线。",
     },
     {
       selector: "#gpu-panel",
       title: "图形处理器",
-      body: "显示显卡占用、温度、功耗、频率和最近负载曲线。",
+      body: "显示显卡占用、温度、频率和最近负载曲线。",
     },
     {
       selector: ".thermal-panel",
@@ -1393,7 +1397,7 @@
     {
       selector: ".runtime-panel",
       title: "运行状态",
-      body: "显示运行时长、启动时间和系统总功耗。",
+      body: "显示运行时长和启动时间。",
     },
     {
       selector: ".audio-panel",
@@ -1497,7 +1501,7 @@
         if (!$("tour").hidden) positionTour();
       });
     }
-    if (localStorage.getItem("endfieldTutorialDone") !== "1") {
+    if (!CAPTURE_MODE && localStorage.getItem("endfieldTutorialDone") !== "1") {
       setTimeout(() => {
         if ($("tour").hidden && $("agenda-editor").hidden && !activeAgendaReminder) openTour();
       }, 1200);
