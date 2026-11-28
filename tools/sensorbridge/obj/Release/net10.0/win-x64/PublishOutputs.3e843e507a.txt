@@ -1,0 +1,2 @@
+C:\Users\Announcement\Documents\deepseek-harness\default-workspace\projects\endfield-hud\tools\sensorbridge\publish\sensorbridge.pdb
+C:\Users\Announcement\Documents\deepseek-harness\default-workspace\projects\endfield-hud\tools\sensorbridge\publish\sensorbridge.exe

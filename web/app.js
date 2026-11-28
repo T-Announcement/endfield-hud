@@ -438,7 +438,7 @@
     $("cpu-temp").textContent = cpu.temp === null || cpu.temp === undefined ? "--" : `${fmt(cpu.temp, 0)} °C`;
     $("cpu-temp").classList.toggle("hot", num(cpu.temp) !== null && num(cpu.temp) >= 88 && num(cpu.temp) < 90);
     $("cpu-temp").classList.toggle("danger", num(cpu.temp) !== null && num(cpu.temp) >= 90);
-    $("cpu-power").textContent = cpu.power === null || cpu.power === undefined ? "--" : `${fmt(cpu.power, 1)} W`;
+    $("cpu-power").textContent = cpu.power === null || cpu.power === undefined ? "--" : `${cpu.power_estimated ? "≈" : ""}${fmt(cpu.power, 1)} W`;
     $("cpu-clock").textContent = cpu.clock === null || cpu.clock === undefined ? "--" : `${fmt(cpu.clock, 0)} MHz`;
     $("cpu-code").textContent = `${(cpu.physical || 0)}C · ${(cpu.logical || 0)}T`;
     setGauge("cpu-gauge", cpu.usage);

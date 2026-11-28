@@ -100,6 +100,18 @@ while (true)
             cpu["temp"] = (double)lenovoCpuTemp.Value;
             cpu["temp_max"] = Math.Max(lenovoCpuTemp.Value, lhmMax ?? lenovoCpuTemp.Value);
         }
+        if (cpu["temp"] is null)
+        {
+            // Fallback for machines where the LHM driver is unavailable but
+            // the firmware still publishes an ACPI thermal zone (common on
+            // AMD laptops and some locked-down Windows installs).
+            var acpiTemp = AcpiTemperature();
+            if (acpiTemp is not null)
+            {
+                cpu["temp"] = Math.Round(acpiTemp.Value, 1);
+                cpu["temp_max"] = acpiTemp.Value;
+            }
+        }
         if (cpu["clock"] is null)
         {
             var lenovoFreq = LenovoGameZone.Read("GetCpuFrequency");
@@ -172,6 +184,31 @@ static double? BatteryPower()
     {
     }
     return null;
+}
+
+static double? AcpiTemperature()
+{
+    try
+    {
+        using var searcher = new ManagementObjectSearcher(@"root\WMI",
+            "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature");
+        double? best = null;
+        foreach (ManagementObject obj in searcher.Get())
+        {
+            using (obj)
+            {
+                var raw = Convert.ToDouble(obj["CurrentTemperature"]);
+                var celsius = raw / 10.0 - 273.15;
+                if (celsius < 10 || celsius > 120) continue;
+                if (best is null || celsius > best.Value) best = celsius;
+            }
+        }
+        return best;
+    }
+    catch
+    {
+        return null;
+    }
 }
 
 static class LenovoGameZone

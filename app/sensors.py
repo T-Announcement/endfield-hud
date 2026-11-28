@@ -14,12 +14,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCAL_DATA = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "EndfieldHUD" / "sensors.json"
+PROGRAM_DATA = Path(os.environ.get("PROGRAMDATA", r"C:\ProgramData")) / "EndfieldHUD" / "sensors.json"
 DEV_PATH = ROOT / "work" / "sensors.json"
 
 
 class SensorBridge:
     def __init__(self) -> None:
-        self.paths = [LOCAL_DATA, DEV_PATH]
+        self.paths = [PROGRAM_DATA, LOCAL_DATA, DEV_PATH]
         self.last_path: Path | None = None
         self.last_error = "sensor bridge file not found"
 

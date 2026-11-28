@@ -8,10 +8,10 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Download](https://img.shields.io/badge/download-Setup%201.2.2-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/EndfieldHUD-Setup-1.2.2.exe)
+[![Download](https://img.shields.io/badge/download-Setup%201.2.3-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.3/EndfieldHUD-Setup-1.2.3.exe)
 [![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
 
-[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/EndfieldHUD-Setup-1.2.2.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.3/EndfieldHUD-Setup-1.2.3.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
 </div>
 
@@ -21,7 +21,7 @@
 
 ### 安装版
 
-[**⬇ EndfieldHUD-Setup-1.2.2.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.2/EndfieldHUD-Setup-1.2.2.exe)
+[**⬇ EndfieldHUD-Setup-1.2.3.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.3/EndfieldHUD-Setup-1.2.3.exe)
 
 - 双击安装，一次 UAC
 - 自动安装 HUD 和传感器服务
@@ -54,7 +54,7 @@
 - 内存、显存、硬盘分区
 - 游戏帧率 / 显示器刷新率
 - 系统音频频谱、网络状态
-- 运行时长与总功率估算
+- 运行时长与系统总功耗估算
 
 窗口会自动适配横屏与竖屏。
 
@@ -92,7 +92,7 @@
 | **温度** | CPU / GPU 温度总览，接近阈值变色 |
 | **内存与存储** | RAM / VRAM / 各硬盘分区占用 |
 | **帧率 / 刷新率** | 有三维程序时显示 FPS，没有时显示刷新率；右上角选择显示器 |
-| **运行状态** | 运行时长、启动时间、总功率估算 |
+| **运行状态** | 运行时长、启动时间、系统总功耗估算 |
 | **系统音频** | 实时频谱与输出电平 |
 | **网络** | 上下行速度、无线网络名称、信号质量与频段、延迟、链路速率、网络地址 |
 | **新手教程** | 首次启动逐栏高亮介绍；顶栏 `?` 可重看 |
@@ -129,7 +129,7 @@
 从 GitHub Release 下载安装程序：
 
 ```text
-EndfieldHUD-Setup-1.2.2.exe
+EndfieldHUD-Setup-1.2.3.exe
 ```
 
 双击运行，Windows UAC 弹窗选择“是”。安装程序会自动：
@@ -139,7 +139,7 @@ EndfieldHUD-Setup-1.2.2.exe
 3. 创建桌面和开始菜单快捷方式
 4. 启动 ENDFIELD HUD
 
-安装完成后，CPU 温度、功耗、频率和总功率应该直接可用，不需要再手动运行任何 BAT。
+安装完成后，CPU 温度、功耗、频率和系统总功耗通常可以直接可用，不需要再手动运行任何 BAT。
 
 首次启动会显示新手教程。
 
@@ -158,7 +158,12 @@ EndfieldHUD-Setup-1.2.2.exe
 安装程序会自动注册并启动最高权限的本地传感器服务，不需要用户再单独运行 BAT。
 
 - 传感器桥使用 LibreHardwareMonitor，支持 Intel / AMD 处理器和 NVIDIA / AMD / Intel 显卡
+- 传感器任务以 **SYSTEM** 身份在开机时运行，不依赖安装时的用户账户
 - CPU 频率在传感器不可用时，会回退到 Windows 当前逻辑频率
+- CPU 封装温度在驱动不可用时，会尝试 ACPI 热区回退
+- CPU 功耗读不到时，会用 CPU 占用率和 `power.cpu_tdp_w` 做估算，并在界面标 `≈`
+- 系统总功耗在电池供电时显示实际放电功率（`BATT`）；交流供电时显示包含 CPU、GPU、内存、存储、屏幕和平台的估算值（`EST`）
+- **Windows 没有通用的墙插功率传感器，交流供电下的“系统总功耗”必然是估算值；精确值需要墙插功率计或支持功耗读数的电源**
 - CPU 封装温度 / 功耗依赖主板、驱动和 Windows 安全策略；极少数机型（尤其启用了内存完整性、核心隔离或厂商锁定传感器）仍可能读不到
 - 读不到时，HUD 会继续显示 CPU 占用、显卡数据和网络等信息，不会崩溃
 - 传感器桥是单个后台进程，约每秒采样一次；HUD 没有云端心跳、没有常驻更新器
