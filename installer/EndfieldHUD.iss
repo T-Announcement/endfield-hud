@@ -1,5 +1,5 @@
 #define MyAppName "ENDFIELD HUD"
-#define MyAppVersion "1.2.1"
+#define MyAppVersion "1.2.2"
 #define MyAppExe "EndfieldHUD.exe"
 #define MyAppPublisher "T-Announcement"
 #define MyAppURL "https://github.com/T-Announcement/endfield-hud"
@@ -31,8 +31,9 @@ CloseApplications=yes
 RestartApplications=no
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExe}
-VersionInfoVersion=1.2.1.0
+VersionInfoVersion=1.2.2.0
 VersionInfoDescription=ENDFIELD HUD Setup
+SetupIconFile=..\assets\endfield.ico
 
 [Languages]
 Name: "chinesesimp"; MessagesFile: "ChineseSimplified.isl"
