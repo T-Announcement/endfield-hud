@@ -73,9 +73,6 @@ DEFAULTS: dict = {
         "browser": "auto",
         "browser_profile": "%LOCALAPPDATA%\\EndfieldHUD\\browser",
     },
-    "power": {
-        "cpu_tdp_w": 45.0,
-    },
     "fps_ignore": ["chrome.exe", "msedge.exe", "firefox.exe", "explorer.exe", "dwm.exe"],
 }
 

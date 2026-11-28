@@ -218,17 +218,6 @@ class Collector:
             except Exception:
                 pass
 
-        cpu["power_estimated"] = False
-        if cpu["power"] is None:
-            # Last-resort system estimate. It is marked EST in the UI and
-            # must never be presented as a measured package power.
-            try:
-                tdp_w = float((self.cfg.get("power") or {}).get("cpu_tdp_w", 45.0))
-                cpu["power"] = round(max(1.5, float(cpu["usage"]) / 100.0 * tdp_w), 1)
-                cpu["power_estimated"] = True
-            except Exception:
-                pass
-
         monitors = wininfo.list_monitors()
         selected_index = wininfo.screen_index(self.fps_screen)
         selected_info = wininfo.screen_info(selected_index)
@@ -261,18 +250,11 @@ class Collector:
         total_power_source = None
         battery_power = sensor.get("battery_power_w") if sensor.get("ok") else None
         if battery_power is not None and float(battery_power) > 0:
+            # Only a real battery discharge reading is a measured system load.
+            # Windows has no universal AC wall-power sensor, so AC systems
+            # intentionally show "--" instead of a fabricated total.
             total_power = round(float(battery_power), 1)
             total_power_source = "battery"
-        elif cpu.get("power") is not None and gpu and gpu.get("power") is not None:
-            # Windows has no universal wall-power sensor on AC. This is a
-            # full-system estimate: CPU + GPU + RAM + storage + display + fans
-            # + VRM/platform overhead. It is labeled EST in the UI; it is not
-            # presented as a measured wall power.
-            cpu_gpu = float(cpu["power"]) + float(gpu["power"])
-            ram_gb = float(ram.get("total_mb") or 0) / 1024.0
-            platform_w = 12.0 + ram_gb * 0.35 + 8.0
-            total_power = round(cpu_gpu + platform_w, 1)
-            total_power_source = "estimate"
 
         now = time.time()
         if now - self._proc_count_at > 5:
