@@ -8,10 +8,10 @@
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Download](https://img.shields.io/badge/download-v1.2.0-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.0)
+[![Download](https://img.shields.io/badge/download-v1.2.1-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.1)
 [![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
 
-[下载最新测试版](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.0) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+[下载最新测试版](https://github.com/T-Announcement/endfield-hud/releases/tag/v1.2.1) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
 </div>
 
@@ -113,7 +113,7 @@
 从 GitHub Release 下载安装程序：
 
 ```text
-EndfieldHUD-Setup-1.2.0.exe
+EndfieldHUD-Setup-1.2.1.exe
 ```
 
 双击运行，Windows UAC 弹窗选择“是”。安装程序会自动：
@@ -130,7 +130,7 @@ EndfieldHUD-Setup-1.2.0.exe
 如果不希望安装，也可以下载：
 
 ```text
-ENDFIELD-HUD-Portable-1.2.0.zip
+ENDFIELD-HUD-Portable-1.2.1.zip
 ```
 
 解压后先运行：

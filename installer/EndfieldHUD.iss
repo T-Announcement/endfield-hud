@@ -1,5 +1,5 @@
 #define MyAppName "ENDFIELD HUD"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppExe "EndfieldHUD.exe"
 #define MyAppPublisher "T-Announcement"
 #define MyAppURL "https://github.com/T-Announcement/endfield-hud"
@@ -16,6 +16,8 @@ AppUpdatesURL={#MyAppURL}/releases
 DefaultDirName={localappdata}\Programs\EndfieldHUD
 DefaultGroupName=ENDFIELD HUD
 DisableProgramGroupPage=yes
+DisableDirPage=yes
+UsePreviousAppDir=no
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -29,7 +31,7 @@ CloseApplications=yes
 RestartApplications=no
 UninstallDisplayName={#MyAppName}
 UninstallDisplayIcon={app}\{#MyAppExe}
-VersionInfoVersion=1.2.0.0
+VersionInfoVersion=1.2.1.0
 VersionInfoDescription=ENDFIELD HUD Setup
 
 [Languages]

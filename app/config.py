@@ -11,11 +11,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 WEB_ROOT = ROOT / "web"
 FROZEN = bool(getattr(sys, "frozen", False))
+
+
+def _writable_base(exe_dir: Path) -> Path:
+    """Prefer data next to the exe, but never crash in a protected folder."""
+    fallback = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "EndfieldHUD"
+    for base in (exe_dir, fallback):
+        try:
+            data = base / "data"
+            data.mkdir(parents=True, exist_ok=True)
+            probe = data / ".write-test"
+            probe.write_text("ok", encoding="ascii")
+            probe.unlink()
+            return base
+        except OSError:
+            continue
+    home = Path.home() / "EndfieldHUD"
+    (home / "data").mkdir(parents=True, exist_ok=True)
+    return home
+
+
 if FROZEN:
-    # Portable layout: keep writable data next to the executable. This also
-    # avoids Controlled Folder Access / virtualization surprises for unsigned
-    # local utilities.
-    DATA_DIR = Path(sys.executable).resolve().parent / "data"
+    # Portable layout: data next to the executable when that folder is
+    # writable; otherwise use LocalAppData so launching from a protected
+    # folder (Default desktop, Program Files, read-only media) still works.
+    DATA_DIR = _writable_base(Path(sys.executable).resolve().parent) / "data"
     WORK_DIR = DATA_DIR / "work"
     CONFIG_PATH = DATA_DIR / "config.json"
 else:
