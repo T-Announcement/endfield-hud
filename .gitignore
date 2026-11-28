@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+.venv/
+.buildvenv/
+build/
+dist/
+work/
+data/
+signing/
+*.pfx
+*.cer
+*.spec
+*.log
+.env
+*.zip
