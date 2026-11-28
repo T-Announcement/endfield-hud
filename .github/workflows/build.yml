@@ -1,0 +1,66 @@
+name: build
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Install Python dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install numpy psutil soundcard pyinstaller
+
+      - name: Build HUD
+        shell: pwsh
+        run: |
+          python -m PyInstaller --noconfirm --clean --windowed --name EndfieldHUD `
+            --add-data "web;web" --add-data "config.json;." `
+            --add-data "THIRD-PARTY-NOTICES.md;." --hidden-import soundcard `
+            --exclude-module tkinter --exclude-module unittest launch.pyw
+
+      - name: Build sensor bridge
+        shell: pwsh
+        run: |
+          dotnet publish tools/sensorbridge -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -o build/sensorbridge
+
+      - name: Assemble portable folder
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/EndfieldHUD/tools/sensorbridge/publish | Out-Null
+          Copy-Item build/sensorbridge/* dist/EndfieldHUD/tools/sensorbridge/publish/ -Recurse -Force
+          Copy-Item tools/install_sensor_task.ps1 tools/uninstall_sensor_task.ps1 dist/EndfieldHUD/tools/ -Force
+          if (Test-Path packaging) { Copy-Item packaging/* dist/EndfieldHUD/ -Force }
+          Remove-Item dist/EndfieldHUD/data -Recurse -Force -ErrorAction SilentlyContinue
+
+      - name: Package unsigned artifact
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/EndfieldHUD -DestinationPath dist/EndfieldHUD-unsigned.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: endfield-hud-unsigned
+          path: dist/EndfieldHUD-unsigned.zip
+          retention-days: 14
