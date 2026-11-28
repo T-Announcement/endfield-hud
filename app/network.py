@@ -1,0 +1,185 @@
+"""Read-only network status: default interface, throughput, Wi-Fi and latency."""
+from __future__ import annotations
+
+import re
+import socket
+import subprocess
+import threading
+import time
+
+import psutil
+
+CREATE_NO_WINDOW = 0x08000000
+
+
+class NetworkMonitor:
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+        self._iface = ""
+        self._ip = ""
+        self._ssid = ""
+        self._signal = None
+        self._band = ""
+        self._link_mbps = 0
+        self._rx_mbps = 0.0
+        self._tx_mbps = 0.0
+        self._ping_ms = None
+        self._online = False
+        self._last_rx = None
+        self._last_tx = None
+        self._last_io = 0.0
+        self._last_latency = 0.0
+        self._last_wifi = 0.0
+        self._data = {
+            "ok": False,
+            "iface": "",
+            "ip": "",
+            "ssid": "",
+            "signal": None,
+            "band": "",
+            "link_mbps": 0,
+            "rx_mbps": 0.0,
+            "tx_mbps": 0.0,
+            "ping_ms": None,
+            "online": False,
+            "updated": None,
+        }
+
+    def start(self) -> None:
+        if self._thread and self._thread.is_alive():
+            return
+        self._detect_interface()
+        self._read_wifi()
+        self._measure_latency()
+        self._thread = threading.Thread(target=self._loop, name="network", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+
+    def _loop(self) -> None:
+        while not self._stop.is_set():
+            now = time.time()
+            self._sample_io(now)
+            if now - self._last_latency >= 5:
+                self._measure_latency()
+            if now - self._last_wifi >= 30:
+                self._read_wifi()
+            self._stop.wait(1.0)
+
+    def _detect_interface(self) -> None:
+        ip = ""
+        try:
+            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            probe.connect(("223.5.5.5", 53))
+            ip = probe.getsockname()[0]
+            probe.close()
+        except Exception:
+            pass
+        iface = ""
+        try:
+            for name, addrs in psutil.net_if_addrs().items():
+                for addr in addrs:
+                    if addr.family == socket.AF_INET and addr.address == ip:
+                        iface = name
+                        break
+                if iface:
+                    break
+        except Exception:
+            pass
+        if not iface:
+            for name, stats in psutil.net_if_stats().items():
+                if stats.isup and not name.lower().startswith("loopback"):
+                    iface = name
+                    break
+        self._iface = iface
+        self._ip = ip
+        try:
+            stats = psutil.net_if_stats().get(iface)
+            self._link_mbps = int(stats.speed) if stats and stats.speed else 0
+        except Exception:
+            self._link_mbps = 0
+
+    def _read_wifi(self) -> None:
+        self._last_wifi = time.time()
+        try:
+            out = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True,
+                                 timeout=4, creationflags=CREATE_NO_WINDOW).stdout
+            text = out.decode("mbcs", "replace")
+        except Exception:
+            return
+        ssid = re.search(r"^\s*SSID\s*:\s*(.+?)\s*$", text, re.MULTILINE)
+        # netsh is localized; match the values instead of the (possibly Chinese) labels.
+        signal = re.search(r":\s*(\d{1,3})%\s*$", text, re.MULTILINE)
+        band = re.search(r":\s*([\d.]+\s*GHz)\s*$", text, re.MULTILINE)
+        if ssid:
+            self._ssid = ssid.group(1).strip()
+        else:
+            # netsh keeps the last SSID in some localized/disconnected states;
+            # do not let a stale Wi-Fi name make the UI look online.
+            self._ssid = ""
+            self._signal = None
+            self._band = ""
+        if signal:
+            self._signal = int(signal.group(1))
+        if band:
+            self._band = band.group(1).strip()
+        if self._ssid:
+            self._iface = "WLAN"
+            try:
+                stats = psutil.net_if_stats().get("WLAN")
+                if stats and stats.speed:
+                    self._link_mbps = int(stats.speed)
+            except Exception:
+                pass
+
+    def _measure_latency(self) -> None:
+        self._last_latency = time.time()
+        latency = None
+        for host, port in (("223.5.5.5", 53), ("1.1.1.1", 53)):
+            started = time.perf_counter()
+            try:
+                sock = socket.create_connection((host, port), timeout=1.2)
+                latency = (time.perf_counter() - started) * 1000.0
+                sock.close()
+                break
+            except Exception:
+                continue
+        self._ping_ms = round(latency, 1) if latency is not None else None
+        # A cached SSID is not connectivity: require a real TCP round-trip.
+        self._online = latency is not None
+
+    def _sample_io(self, now: float) -> None:
+        try:
+            counters = psutil.net_io_counters(pernic=True).get(self._iface)
+        except Exception:
+            counters = None
+        if counters is None:
+            return
+        if self._last_rx is not None and now > self._last_io:
+            elapsed = max(0.001, now - self._last_io)
+            self._rx_mbps = max(0.0, (counters.bytes_recv - self._last_rx) * 8.0 / 1e6 / elapsed)
+            self._tx_mbps = max(0.0, (counters.bytes_sent - self._last_tx) * 8.0 / 1e6 / elapsed)
+        self._last_rx = counters.bytes_recv
+        self._last_tx = counters.bytes_sent
+        self._last_io = now
+
+    def snapshot(self) -> dict:
+        with self._lock:
+            self._data.update({
+                "ok": self._online,
+                "iface": self._iface,
+                "ip": self._ip,
+                "ssid": self._ssid,
+                "signal": self._signal,
+                "band": self._band,
+                "link_mbps": self._link_mbps,
+                "rx_mbps": round(self._rx_mbps, 2),
+                "tx_mbps": round(self._tx_mbps, 2),
+                "ping_ms": self._ping_ms,
+                "online": self._online,
+                "updated": time.time(),
+            })
+            return dict(self._data)

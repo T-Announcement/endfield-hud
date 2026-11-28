@@ -1,0 +1,43 @@
+{
+  "host": "127.0.0.1",
+  "port": 8765,
+  "weather": {
+    "city": "北京 · 海淀",
+    "latitude": 39.98,
+    "longitude": 116.31,
+    "timezone": "Asia/Shanghai",
+    "refresh_minutes": 10
+  },
+  "audio": {
+    "enabled": true,
+    "bands": 56,
+    "wave_points": 64,
+    "samplerate": 48000
+  },
+  "afterburner": {
+    "auto_start": false,
+    "install_dir": "C:\\Program Files (x86)\\MSI Afterburner",
+    "rtss_dir": "C:\\Program Files (x86)\\RivaTuner Statistics Server",
+    "gpu_prefix": "GPU1",
+    "gpu_match": "NVIDIA"
+  },
+  "display": {
+    "mode": "secondary",
+    "fullscreen": true,
+    "browser": "auto",
+    "browser_profile": "%LOCALAPPDATA%\\EndfieldHUD\\browser"
+  },
+  "fps_ignore": [
+    "chrome.exe",
+    "msedge.exe",
+    "firefox.exe",
+    "DesktopOverlayHost.exe",
+    "DesktopOverlayHost64.exe",
+    "explorer.exe",
+    "dwm.exe"
+  ],
+  "fps": {
+    "auto_start_rtss": true,
+    "screen": 0
+  }
+}

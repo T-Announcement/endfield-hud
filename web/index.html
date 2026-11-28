@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ENDFIELD // SYSTEM MONITOR</title>
+<link rel="icon" href="assets/endfield-logo.svg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="frame">
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="brand">
+      <img class="brand-logo" src="assets/endfield-logo.svg" alt="ENDFIELD">
+    </div>
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <div class="marquee-group">
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+        </div>
+        <div class="marquee-group" aria-hidden="true">
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+          <span>SYSTEM MONITOR</span><i>//</i>
+        </div>
+      </div>
+    </div>
+    <button class="hud-exit" id="hud-exit" type="button" title="退出 ENDFIELD HUD">
+      <span class="exit-dot" aria-hidden="true"></span>
+      <span class="exit-label">EXIT</span>
+      <span class="exit-cn">退出</span>
+    </button>
+  </header>
+
+  <main class="grid">
+    <section class="col col-left">
+      <article class="panel clock-panel">
+        <div class="panel-head">
+          <span class="ph-label">LOCAL TIME / 当地时间</span>
+          <span class="ph-code">T-00 · CST</span>
+        </div>
+        <div class="clock-main">
+          <span id="clock-hm">--:--</span><span id="clock-s">--</span>
+        </div>
+        <div class="clock-meta">
+          <div id="clock-date">----.--.--</div>
+          <div id="clock-week">----- / 星期-</div>
+        </div>
+        <div class="clock-extra">
+          <span>DAY <b id="day-of-year">---</b></span>
+          <span>WEEK <b id="week-no">--</b></span>
+          <span>UTC+08:00</span>
+        </div>
+        <div class="sun-row">
+          <span>SUNRISE <b id="sunrise">--:--</b></span>
+          <span>SUNSET <b id="sunset">--:--</b></span>
+        </div>
+        <div class="ticks" id="second-ticks" aria-hidden="true"></div>
+      </article>
+
+      <article class="panel weather-panel">
+        <div class="panel-head">
+          <span class="ph-label">WEATHER / 天气</span>
+          <span class="ph-code" id="weather-status">OPEN-METEO</span>
+        </div>
+        <div class="weather-top">
+          <div class="weather-icon" id="weather-icon"></div>
+          <div class="weather-temp"><span id="weather-temp">--</span><em>°C</em></div>
+          <div class="weather-side">
+            <div class="weather-text" id="weather-text">正在建立气象链路</div>
+            <div class="weather-city" id="weather-city">北京 · 海淀</div>
+          </div>
+        </div>
+        <div class="weather-body">
+          <div class="weather-kv">
+            <div><span class="k">体感 FEELS</span><b id="weather-feels">--°</b></div>
+            <div><span class="k">湿度 HUM</span><b id="weather-humidity">--%</b></div>
+            <div><span class="k">风速 WIND</span><b id="weather-wind">--</b></div>
+            <div><span class="k">空气 AQI</span><span class="weather-aqi"><b id="weather-aqi">--</b><i id="weather-aqi-level">--</i></span></div>
+            <div class="alert-row"><span class="k">极端天气预警</span><b id="weather-alert">--</b></div>
+          </div>
+          <div class="forecast" id="forecast"></div>
+        </div>
+      </article>
+
+      <article class="panel runtime-panel">
+        <div class="panel-head">
+          <span class="ph-label">RUNTIME / 运行状态</span>
+          <span class="ph-code">LOCAL</span>
+        </div>
+        <div class="runtime-main">
+          <b id="sys-uptime">--</b>
+          <span>UPTIME / 已运行</span>
+        </div>
+        <div class="runtime-boot">
+          <span class="boot-label">BOOT TIME</span>
+          <span class="power-label">TOTAL POWER / 总功率</span>
+          <b id="sys-boot">--</b>
+          <div class="power-value"><b id="sys-power-total">--</b><em>W</em><small id="sys-power-src"></small></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="col col-center">
+      <article class="panel compute-panel" id="cpu-panel">
+        <div class="panel-head">
+          <span class="ph-label">CPU / 中央处理器</span>
+          <span class="ph-code" id="cpu-code">NODE-01 · PACKAGE</span>
+        </div>
+        <div class="compute-body">
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 180 180" aria-hidden="true">
+              <circle class="gauge-track" cx="90" cy="90" r="70"></circle>
+              <circle class="gauge-fill" id="cpu-gauge" cx="90" cy="90" r="70"></circle>
+              <g class="gauge-ticks" id="cpu-ticks"></g>
+            </svg>
+            <div class="gauge-center">
+              <b id="cpu-usage">0</b>
+              <span>%&nbsp; UTIL</span>
+            </div>
+          </div>
+          <div class="compute-info">
+            <div class="big-readout"><span class="l">TOTAL LOAD</span><span class="v" id="cpu-load">0.0%</span></div>
+            <div class="kv"><span>封装温度 PACKAGE</span><b id="cpu-temp">--</b></div>
+            <div class="kv"><span>功率 POWER</span><b id="cpu-power">--</b></div>
+            <div class="kv"><span>峰值频率 CLOCK</span><b id="cpu-clock">--</b></div>
+          </div>
+        </div>
+        <div class="chart-wrap"><span class="chart-label">LOAD HISTORY / 90S</span><canvas id="cpu-chart"></canvas></div>
+        <div class="core-strip" id="cpu-cores" aria-label="每核心占用"></div>
+      </article>
+
+      <article class="panel compute-panel" id="gpu-panel">
+        <div class="panel-head">
+          <span class="ph-label">GPU / 图形处理器</span>
+          <span class="ph-code" id="gpu-code">NODE-02 · RTX</span>
+        </div>
+        <div class="compute-body">
+          <div class="gauge-wrap">
+            <svg class="gauge-svg" viewBox="0 0 180 180" aria-hidden="true">
+              <circle class="gauge-track" cx="90" cy="90" r="70"></circle>
+              <circle class="gauge-fill" id="gpu-gauge" cx="90" cy="90" r="70"></circle>
+              <g class="gauge-ticks" id="gpu-ticks"></g>
+            </svg>
+            <div class="gauge-center">
+              <b id="gpu-usage">0</b>
+              <span>%&nbsp; UTIL</span>
+            </div>
+          </div>
+          <div class="compute-info">
+            <div class="big-readout"><span class="l">GRAPHICS LOAD</span><span class="v" id="gpu-load">0.0%</span></div>
+            <div class="kv"><span>核心温度 CORE</span><b id="gpu-temp">--</b></div>
+            <div class="kv"><span>功率 POWER</span><b id="gpu-power">--</b></div>
+            <div class="kv"><span>核心频率 CLOCK</span><b id="gpu-clock">--</b></div>
+          </div>
+        </div>
+        <div class="chart-wrap"><span class="chart-label">LOAD HISTORY / 90S</span><canvas id="gpu-chart"></canvas></div>
+        <div class="core-strip gpu-strip" id="gpu-strip" aria-hidden="true"></div>
+      </article>
+    </section>
+
+    <section class="col col-right">
+      <article class="panel thermal-panel">
+        <div class="panel-head">
+          <span class="ph-label">THERMAL / 温度</span>
+          <span class="ph-code">CRIT 95°C</span>
+        </div>
+        <div class="thermal-block">
+          <div class="thermal-top">
+            <span class="t-name">CPU</span>
+            <span class="t-value" id="thermal-cpu">--<em>°C</em></span>
+            <span class="t-note" id="thermal-cpu-note">PACKAGE</span>
+          </div>
+          <div class="seg-bar"><i id="thermal-cpu-bar"></i></div>
+        </div>
+        <div class="thermal-block">
+          <div class="thermal-top">
+            <span class="t-name">GPU</span>
+            <span class="t-value" id="thermal-gpu">--<em>°C</em></span>
+            <span class="t-note" id="thermal-gpu-note">CORE</span>
+          </div>
+          <div class="seg-bar"><i id="thermal-gpu-bar"></i></div>
+        </div>
+      </article>
+
+      <article class="panel memory-panel">
+        <div class="panel-head">
+          <span class="ph-label">MEMORY / 存储</span>
+          <span class="ph-code">DDR5 · GDDR6</span>
+        </div>
+        <div class="mem-block">
+          <div class="mem-head"><span class="mem-name">RAM</span><span class="mem-pct" id="ram-pct">--%</span></div>
+          <div class="mem-bar"><i id="ram-bar"></i></div>
+          <div class="mem-sub"><span id="ram-sub">-- / --</span></div>
+        </div>
+        <div class="mem-block">
+          <div class="mem-head"><span class="mem-name">VRAM / 显存</span><span class="mem-pct" id="vram-pct">--%</span></div>
+          <div class="mem-bar"><i id="vram-bar"></i></div>
+          <div class="mem-sub"><span id="vram-sub">-- / --</span></div>
+        </div>
+        <div class="disk-block">
+          <div class="disk-title">DISK / 硬盘</div>
+          <div class="disk-grid" id="disk-grid"></div>
+        </div>
+      </article>
+
+      <article class="panel fps-panel">
+        <div class="panel-head">
+          <span class="ph-label" id="fps-label">FRAME RATE / 帧率</span>
+          <div class="fps-screen-pick">
+            <label for="fps-screen">SCREEN</label>
+            <select id="fps-screen" class="fps-screen-select" aria-label="选择帧率来源屏幕"></select>
+          </div>
+          <span class="ph-code" id="fps-source">RTSS</span>
+        </div>
+        <div class="fps-main">
+          <div class="fps-value"><span id="fps-value">--</span><small id="fps-unit">FPS</small></div>
+          <div class="fps-meta">
+            <div><span class="k">FRAME TIME</span><span class="v" id="fps-frame">--</span></div>
+            <div><span class="k">PANEL</span><span class="v" id="fps-view">--</span></div>
+          </div>
+        </div>
+        <div class="fps-app" id="fps-app">NO 3D APPLICATION / 等待三维程序</div>
+        <div class="fps-chart"><canvas id="fps-chart"></canvas></div>
+      </article>
+    </section>
+  </main>
+
+  <div class="bottom-row">
+    <section class="panel audio-panel">
+      <div class="audio-head">
+        <span class="ph-label">SYSTEM AUDIO / 系统音频</span>
+        <span class="audio-mid">WASAPI LOOPBACK · 48 kHz · FFT 4096</span>
+        <span class="audio-right"><b id="audio-device">SYSTEM OUTPUT</b><span id="audio-level">-∞ dB</span></span>
+      </div>
+      <div class="audio-left"><canvas id="audio-canvas"></canvas></div>
+    </section>
+
+    <section class="panel net-panel">
+      <div class="panel-head">
+        <span class="ph-label">NETWORK / 网络</span>
+        <span class="ph-code" id="net-status">--</span>
+      </div>
+      <div class="net-speed">
+        <div><b id="net-down">0.0</b><em>↓ Mbps</em></div>
+        <div><b id="net-up">0.0</b><em>↑ Mbps</em></div>
+      </div>
+      <div class="net-rows">
+        <span><label>SSID</label><b id="net-ssid">--</b><i id="net-signal">--</i></span>
+        <span><label>PING</label><b id="net-ping">--</b><i id="net-link">--</i></span>
+        <span><label>IP</label><b id="net-ip">--</b><i id="net-iface">--</i></span>
+      </div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    <div class="footer-left"><span class="hazard"></span> MAHM v2 + RTSS v2.15 &nbsp;//&nbsp; OPEN-METEO &nbsp;//&nbsp; LOCAL ONLY</div>
+    <div class="footer-mid" id="footer-ticker">AWAITING TELEMETRY…</div>
+    <div class="footer-right">F 全屏 &nbsp;·&nbsp; 双击隐藏光标 &nbsp;·&nbsp; SYS <b id="footer-uptime">--</b></div>
+  </footer>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
