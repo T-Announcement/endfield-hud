@@ -50,7 +50,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force dist/EndfieldHUD/tools/sensorbridge/publish | Out-Null
           Copy-Item build/sensorbridge/* dist/EndfieldHUD/tools/sensorbridge/publish/ -Recurse -Force
-          Copy-Item tools/install_sensor_task.ps1 tools/uninstall_sensor_task.ps1 dist/EndfieldHUD/tools/ -Force
+          Copy-Item -Path @("tools/install_sensor_task.ps1","tools/uninstall_sensor_task.ps1") -Destination dist/EndfieldHUD/tools/ -Force
           if (Test-Path packaging) { Copy-Item packaging/* dist/EndfieldHUD/ -Force }
           Remove-Item dist/EndfieldHUD/data -Recurse -Force -ErrorAction SilentlyContinue
 
