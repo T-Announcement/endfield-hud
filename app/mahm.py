@@ -6,6 +6,8 @@ import math
 import struct
 from ctypes import wintypes
 
+from .text import decode_windows_text
+
 MAX_PATH = 260
 MAHM_SIGNATURE = 0x4D41484D  # 'MAHM'
 MAPPING_NAME = "MAHMSharedMemory"
@@ -22,16 +24,7 @@ _k32.CloseHandle.argtypes = [wintypes.HANDLE]
 
 
 def _decode(raw: bytes) -> str:
-    raw = raw.split(b"\x00", 1)[0]
-    if not raw:
-        return ""
-    try:
-        return raw.decode("mbcs")
-    except Exception:
-        try:
-            return raw.decode("utf-8")
-        except Exception:
-            return raw.decode("latin-1", "replace")
+    return decode_windows_text(raw)
 
 
 def _clean_float(value: float):

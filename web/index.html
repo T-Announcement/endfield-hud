@@ -34,7 +34,8 @@
         </div>
       </div>
     </div>
-    <button class="hud-exit" id="hud-exit" type="button" title="退出 ENDFIELD HUD">
+    <button class="hud-help" id="tutorial-open" type="button" title="新手教程">?</button>
+    <button class="hud-exit" id="hud-exit" type="button" title="退出 ENDFIELD HUD（按住 Shift 恢复退出确认）">
       <span class="exit-dot" aria-hidden="true"></span>
       <span class="exit-label">EXIT</span>
       <span class="exit-cn">退出</span>
@@ -46,7 +47,7 @@
       <article class="panel clock-panel">
         <div class="panel-head">
           <span class="ph-label">LOCAL TIME / 当地时间</span>
-          <span class="ph-code">T-00 · CST</span>
+          <span class="ph-code" id="clock-zone">T-00 · LOCAL</span>
         </div>
         <div class="clock-main">
           <span id="clock-hm">--:--</span><span id="clock-s">--</span>
@@ -58,7 +59,7 @@
         <div class="clock-extra">
           <span>DAY <b id="day-of-year">---</b></span>
           <span>WEEK <b id="week-no">--</b></span>
-          <span>UTC+08:00</span>
+          <span id="clock-utc">UTC--:--</span>
         </div>
         <div class="sun-row">
           <span>SUNRISE <b id="sunrise">--:--</b></span>
@@ -67,28 +68,76 @@
         <div class="ticks" id="second-ticks" aria-hidden="true"></div>
       </article>
 
-      <article class="panel weather-panel">
-        <div class="panel-head">
-          <span class="ph-label">WEATHER / 天气</span>
-          <span class="ph-code" id="weather-status">OPEN-METEO</span>
-        </div>
-        <div class="weather-top">
-          <div class="weather-icon" id="weather-icon"></div>
-          <div class="weather-temp"><span id="weather-temp">--</span><em>°C</em></div>
-          <div class="weather-side">
-            <div class="weather-text" id="weather-text">正在建立气象链路</div>
-            <div class="weather-city" id="weather-city">北京 · 海淀</div>
+      <article class="panel weather-panel" id="weather-panel">
+        <div class="panel-head weather-head">
+          <span class="ph-label" id="weather-panel-label">WEATHER / 天气</span>
+          <div class="weather-head-actions">
+            <button class="weather-toggle" id="weather-toggle" type="button"
+                    title="切换天气和日程">AGENDA</button>
+            <label class="auto-rotate" title="自动切换间隔">
+              <span>AUTO</span>
+              <select id="agenda-rotate" aria-label="自动切换间隔">
+                <option value="1">1</option>
+                <option value="3" selected>3</option>
+                <option value="5">5</option>
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="30">30</option>
+              </select>
+              <span>MIN</span>
+            </label>
           </div>
         </div>
-        <div class="weather-body">
-          <div class="weather-kv">
-            <div><span class="k">体感 FEELS</span><b id="weather-feels">--°</b></div>
-            <div><span class="k">湿度 HUM</span><b id="weather-humidity">--%</b></div>
-            <div><span class="k">风速 WIND</span><b id="weather-wind">--</b></div>
-            <div><span class="k">空气 AQI</span><span class="weather-aqi"><b id="weather-aqi">--</b><i id="weather-aqi-level">--</i></span></div>
-            <div class="alert-row"><span class="k">极端天气预警</span><b id="weather-alert">--</b></div>
+        <div class="weather-stage">
+        <div class="weather-view" id="weather-view">
+          <div class="weather-top">
+            <div class="weather-icon" id="weather-icon"></div>
+            <div class="weather-temp"><span id="weather-temp">--</span><em>°C</em></div>
+            <div class="weather-side">
+              <div class="weather-text" id="weather-text">正在建立气象链路</div>
+              <div class="weather-city" id="weather-city">北京 · 海淀</div>
+            </div>
           </div>
-          <div class="forecast" id="forecast"></div>
+          <div class="weather-body">
+            <div class="weather-kv">
+              <div><span class="k">体感 FEELS</span><b id="weather-feels">--°</b></div>
+              <div><span class="k">湿度 HUM</span><b id="weather-humidity">--%</b></div>
+              <div><span class="k">风速 WIND</span><b id="weather-wind">--</b></div>
+              <div><span class="k">空气 AQI</span><span class="weather-aqi"><b id="weather-aqi">--</b><i id="weather-aqi-level">--</i></span></div>
+              <div class="alert-row"><span class="k">极端天气预警</span><b id="weather-alert">--</b></div>
+            </div>
+            <div class="forecast" id="forecast"></div>
+          </div>
+        </div>
+
+        <div class="agenda-view" id="agenda-view" hidden>
+          <div class="agenda-toolbar">
+            <button class="agenda-nav" id="agenda-prev" type="button" title="上个月">‹</button>
+            <span class="agenda-month" id="agenda-month">----.--</span>
+            <button class="agenda-nav" id="agenda-next" type="button" title="下个月">›</button>
+            <button class="agenda-add" id="agenda-add" type="button" title="添加日程">+ 添加</button>
+          </div>
+          <div class="agenda-weekdays" aria-hidden="true">
+            <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+          </div>
+          <div class="agenda-grid" id="agenda-grid" role="grid" aria-label="日程日历"></div>
+          <div class="agenda-day-head">
+            <span id="agenda-day-label">今日日程</span>
+            <span class="agenda-day-hint">点击日期查看</span>
+          </div>
+          <div class="agenda-list" id="agenda-list"></div>
+        </div>
+        </div>
+
+        <div class="agenda-reminder" id="agenda-reminder" hidden>
+          <div class="agenda-reminder-kicker">SCHEDULE REMINDER / 日程提醒</div>
+          <div class="agenda-reminder-time" id="agenda-reminder-time">--:--</div>
+          <div class="agenda-reminder-title" id="agenda-reminder-title">--</div>
+          <div class="agenda-reminder-meta" id="agenda-reminder-meta">--</div>
+          <div class="agenda-reminder-actions">
+            <button class="agenda-ok" id="agenda-ok" type="button">已了解 OK</button>
+            <button class="agenda-snooze" id="agenda-snooze" type="button">5 分钟后再次提醒</button>
+          </div>
         </div>
       </article>
 
@@ -102,10 +151,14 @@
           <span>UPTIME / 已运行</span>
         </div>
         <div class="runtime-boot">
-          <span class="boot-label">BOOT TIME</span>
-          <span class="power-label">TOTAL POWER / 总功率</span>
-          <b id="sys-boot">--</b>
-          <div class="power-value"><b id="sys-power-total">--</b><em>W</em><small id="sys-power-src"></small></div>
+          <div class="runtime-boot-left">
+            <span class="boot-label">BOOT TIME</span>
+            <b id="sys-boot">--</b>
+          </div>
+          <div class="runtime-boot-power">
+            <span class="power-label">TOTAL POWER / 总功率</span>
+            <div class="power-value"><b id="sys-power-total">--</b><em>W</em><small id="sys-power-src"></small></div>
+          </div>
         </div>
       </article>
     </section>
@@ -213,14 +266,19 @@
         </div>
       </article>
 
-      <article class="panel fps-panel">
+      <article class="panel fps-panel" id="fps-panel">
         <div class="panel-head">
           <span class="ph-label" id="fps-label">FRAME RATE / 帧率</span>
           <div class="fps-screen-pick">
-            <label for="fps-screen">SCREEN</label>
-            <select id="fps-screen" class="fps-screen-select" aria-label="选择帧率来源屏幕"></select>
+            <label id="fps-screen-label" for="fps-screen">SCREEN</label>
+            <div class="fps-screen-select" id="fps-screen" role="button" tabindex="0"
+                 aria-haspopup="listbox" aria-expanded="false" aria-labelledby="fps-screen-label">
+              <span id="fps-screen-value">--</span>
+              <span class="fps-screen-caret" aria-hidden="true">▾</span>
+            </div>
+            <div class="fps-screen-menu" id="fps-screen-menu" role="listbox"
+                 aria-label="选择帧率来源屏幕" hidden></div>
           </div>
-          <span class="ph-code" id="fps-source">RTSS</span>
         </div>
         <div class="fps-main">
           <div class="fps-value"><span id="fps-value">--</span><small id="fps-unit">FPS</small></div>
@@ -234,6 +292,55 @@
       </article>
     </section>
   </main>
+
+  <div class="agenda-editor" id="agenda-editor" hidden>
+    <form id="agenda-form" class="agenda-dialog">
+      <div class="agenda-editor-head">
+        <div>
+          <div class="agenda-dialog-kicker">SCHEDULE / 日程</div>
+          <b id="agenda-editor-title">添加日程</b>
+        </div>
+        <button class="agenda-close" id="agenda-close" type="button" aria-label="关闭">×</button>
+      </div>
+      <div class="agenda-form-grid">
+        <label class="wide">日期<input id="agenda-date" type="date" required></label>
+        <label>开始<input id="agenda-start" type="time" required></label>
+        <label>结束<input id="agenda-end" type="time"></label>
+        <label class="wide">标题<input id="agenda-title" maxlength="120" required placeholder="日程内容"></label>
+        <label>地点<input id="agenda-place" maxlength="80" placeholder="可选"></label>
+        <label class="agenda-done-row"><input id="agenda-done" type="checkbox"> 已完成</label>
+        <div class="wide agenda-importance-field">
+          <span class="agenda-field-label">重要性</span>
+          <div class="agenda-importance-group">
+            <label class="importance-choice normal">
+              <input type="radio" name="agenda-importance" value="normal" checked>
+              <span>一般 · 黄</span>
+            </label>
+            <label class="importance-choice important">
+              <input type="radio" name="agenda-importance" value="important">
+              <span>重要 · 红</span>
+            </label>
+          </div>
+        </div>
+        <div class="wide agenda-offset-field">
+          <span class="agenda-field-label">提前提醒</span>
+          <div class="agenda-offset-inputs">
+            <label>天<input id="agenda-remind-days" type="number" min="0" max="30" value="0"></label>
+            <label>时<input id="agenda-remind-hours" type="number" min="0" max="23" value="0"></label>
+            <label>分<input id="agenda-remind-minutes" type="number" min="0" max="59" value="10"></label>
+          </div>
+        </div>
+        <label>提醒次数<input id="agenda-remind-count" type="number" min="0" max="10" value="1"></label>
+        <label>重复间隔<input id="agenda-remind-every" type="number" min="1" max="1440" value="5"><span>分钟</span></label>
+        <label class="wide">内容<textarea id="agenda-notes" maxlength="500" rows="3" placeholder="补充说明"></textarea></label>
+      </div>
+      <div class="agenda-editor-actions">
+        <button class="agenda-save" type="submit">保存</button>
+        <button class="agenda-delete" id="agenda-delete" type="button">删除</button>
+        <button class="agenda-cancel" id="agenda-cancel" type="button">取消</button>
+      </div>
+    </form>
+  </div>
 
   <div class="bottom-row">
     <section class="panel audio-panel">
@@ -268,6 +375,37 @@
     <div class="footer-right">F 全屏 &nbsp;·&nbsp; 双击隐藏光标 &nbsp;·&nbsp; SYS <b id="footer-uptime">--</b></div>
   </footer>
 </div>
+
+<div class="tour" id="tour" hidden>
+  <div class="tour-spot" id="tour-spot"></div>
+  <section class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+    <div class="tour-top">
+      <span class="tour-step" id="tour-step">01 / 15</span>
+      <button class="tour-skip" id="tour-skip" type="button">跳过教程</button>
+    </div>
+    <h3 id="tour-title">--</h3>
+    <p id="tour-body">--</p>
+    <div class="tour-actions">
+      <button class="tour-prev" id="tour-prev" type="button">上一步</button>
+      <button class="tour-next" id="tour-next" type="button">下一步</button>
+    </div>
+  </section>
+</div>
+
+<div class="exit-confirm" id="exit-confirm" hidden>
+  <div class="exit-dialog" role="dialog" aria-modal="true" aria-labelledby="exit-title">
+    <div class="exit-dialog-kicker">EXIT / 退出</div>
+    <h3 id="exit-title">要退出监控界面吗？</h3>
+    <p>关闭后界面和本地服务会停止，日程数据会保留。</p>
+    <label class="exit-remember"><input id="exit-remember" type="checkbox"> 以后直接退出，不再提醒</label>
+    <div class="exit-actions">
+      <button class="exit-cancel" id="exit-cancel" type="button">取消</button>
+      <button class="exit-accept" id="exit-accept" type="button">退出</button>
+    </div>
+    <div class="exit-hint">以后想恢复确认，按住 Shift 点击退出。</div>
+  </div>
+</div>
+
 <script src="app.js"></script>
 </body>
 </html>

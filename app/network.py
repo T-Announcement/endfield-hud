@@ -9,6 +9,8 @@ import time
 
 import psutil
 
+from .text import decode_windows_text
+
 CREATE_NO_WINDOW = 0x08000000
 
 
@@ -102,12 +104,25 @@ class NetworkMonitor:
         except Exception:
             self._link_mbps = 0
 
+    def _wifi_iface(self) -> str:
+        """Return the actual Windows adapter name for Wi-Fi when possible."""
+        try:
+            for name, stats in psutil.net_if_stats().items():
+                if not stats.isup:
+                    continue
+                lowered = name.lower()
+                if "wlan" in lowered or "wi-fi" in lowered or "wifi" in lowered:
+                    return name
+        except Exception:
+            pass
+        return self._iface or "WLAN"
+
     def _read_wifi(self) -> None:
         self._last_wifi = time.time()
         try:
             out = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True,
                                  timeout=4, creationflags=CREATE_NO_WINDOW).stdout
-            text = out.decode("mbcs", "replace")
+            text = decode_windows_text(out)
         except Exception:
             return
         ssid = re.search(r"^\s*SSID\s*:\s*(.+?)\s*$", text, re.MULTILINE)
@@ -127,9 +142,9 @@ class NetworkMonitor:
         if band:
             self._band = band.group(1).strip()
         if self._ssid:
-            self._iface = "WLAN"
+            self._iface = self._wifi_iface()
             try:
-                stats = psutil.net_if_stats().get("WLAN")
+                stats = psutil.net_if_stats().get(self._iface)
                 if stats and stats.speed:
                     self._link_mbps = int(stats.speed)
             except Exception:

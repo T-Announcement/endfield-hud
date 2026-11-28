@@ -15,9 +15,10 @@ from urllib.parse import unquote, urlparse
 
 from . import __version__
 from .audio import AudioAnalyzer
-from .config import WEB_ROOT, WORK_DIR, load_config
+from .config import DATA_DIR, WEB_ROOT, WORK_DIR, load_config
 from .deps import ensure_sources
 from .metrics import Collector
+from .schedule import ScheduleStore
 
 LOG = logging.getLogger("endfield")
 
@@ -56,6 +57,7 @@ class Hub:
         self.collector = Collector(cfg)
         self.system = self.collector.collect()
         self.weather = self.collector.weather.get()
+        self.schedule = ScheduleStore(DATA_DIR)
         self.history: deque = deque(maxlen=90)
         self._lock = threading.Lock()
         self._stop = threading.Event()
@@ -139,6 +141,9 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"ok": True, "version": __version__, "pid": self.hub.pid,
                         "uptime_s": int(time.time() - self.hub.started)})
             return
+        if path == "/api/schedule":
+            self._json({"ok": True, "items": self.hub.schedule.all()})
+            return
         self._static(path)
 
     def do_POST(self) -> None:  # noqa: N802
@@ -155,6 +160,19 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/quit":
             self._json({"ok": True, "bye": True})
             threading.Thread(target=self.server.shutdown, name="shutdown", daemon=True).start()
+            return
+        if path in ("/api/schedule", "/api/schedule/delete"):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                payload = json.loads(self.rfile.read(length).decode("utf-8")) if length else {}
+                if path == "/api/schedule/delete":
+                    deleted = self.hub.schedule.delete(str(payload.get("id") or ""))
+                    self._json({"ok": deleted})
+                else:
+                    item = self.hub.schedule.upsert(payload)
+                    self._json({"ok": True, "item": item})
+            except Exception as exc:  # noqa: BLE001
+                self.send_error(400, str(exc))
             return
         self.send_error(404)
 

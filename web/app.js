@@ -24,6 +24,10 @@
   let primaryDisplay = null;
   let selectedDisplay = null;
   let lastMonitorSig = "";
+  let monitorCache = [];
+  let agendaPanel = "weather";
+  let lastFpsMode = null;
+  let fpsModeTimer = 0;
 
   const WEEK_CN = ["星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六"];
   const WEEK_EN = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
@@ -124,14 +128,24 @@
     return Math.ceil((((target - yearStart) / 86400000) + 1) / 7);
   }
 
+  function utcOffsetLabel(date) {
+    const offset = -date.getTimezoneOffset();
+    const sign = offset >= 0 ? "+" : "-";
+    const abs = Math.abs(offset);
+    return `UTC${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
+  }
+
   function tickClock() {
     const d = new Date();
     $("clock-hm").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     $("clock-s").textContent = pad(d.getSeconds());
     $("clock-date").textContent = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
     $("clock-week").textContent = `${WEEK_EN[d.getDay()]} / ${WEEK_CN[d.getDay()]}`;
-    const yearStart = new Date(d.getFullYear(), 0, 0);
-    const dayOfYear = Math.floor((d - yearStart) / 86400000);
+    $("clock-zone").textContent = "T-00 · LOCAL";
+    $("clock-utc").textContent = utcOffsetLabel(d);
+    const yearStart = Date.UTC(d.getFullYear(), 0, 0);
+    const todayUtc = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+    const dayOfYear = Math.floor((todayUtc - yearStart) / 86400000);
     $("day-of-year").textContent = String(dayOfYear).padStart(3, "0");
     $("week-no").textContent = pad(isoWeek(d));
     const ticks = $("second-ticks").children;
@@ -331,40 +345,85 @@
     }
   }
 
+  function displayName(monitor) {
+    return monitor.primary ? "PRIMARY" : `DISPLAY ${monitor.index + 1}`;
+  }
+
+  function closeScreenMenu() {
+    const picker = $("fps-screen");
+    const menu = $("fps-screen-menu");
+    if (!picker || !menu) return;
+    menu.hidden = true;
+    picker.setAttribute("aria-expanded", "false");
+  }
+
+  function chooseScreen(index) {
+    closeScreenMenu();
+    const monitor = monitorCache.find((m) => m.index === index);
+    const value = $("fps-screen-value");
+    if (monitor && value) value.textContent = `${displayName(monitor)} ${monitor.width}×${monitor.height}`;
+    fetch("/api/fps_screen", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ index }),
+    }).catch(() => {
+      // Keep the last known selection if the request failed.
+    });
+  }
+
   function renderScreenOptions(monitors, selected) {
-    const select = $("fps-screen");
-    if (!select) return;
+    const picker = $("fps-screen");
+    const value = $("fps-screen-value");
+    const menu = $("fps-screen-menu");
+    if (!picker || !value || !menu) return;
+    monitorCache = monitors;
+    const current = monitors.find((m) => m.index === selected) || monitors[0];
+    if (current) value.textContent = `${displayName(current)} ${current.width}×${current.height}`;
     const sig = monitors.map((m) => `${m.index}:${m.label}:${m.width}:${m.height}:${m.hz}`).join("|");
     if (sig !== lastMonitorSig) {
       lastMonitorSig = sig;
-      select.innerHTML = "";
+      menu.innerHTML = "";
       for (const monitor of monitors) {
-        const option = document.createElement("option");
-        option.value = String(monitor.index);
-        const name = monitor.primary ? "PRIMARY" : `DISPLAY ${monitor.index + 1}`;
-        option.textContent = `${name} ${monitor.width}×${monitor.height}`;
-        select.appendChild(option);
+        const option = document.createElement("div");
+        option.className = "fps-screen-option";
+        option.dataset.index = String(monitor.index);
+        option.setAttribute("role", "option");
+        option.tabIndex = -1;
+        option.textContent = `${displayName(monitor)} ${monitor.width}×${monitor.height}`;
+        option.addEventListener("click", (event) => {
+          event.stopPropagation();
+          chooseScreen(monitor.index);
+        });
+        menu.appendChild(option);
       }
     }
-    const wanted = monitors.some((m) => m.index === selected) ? String(selected) : "0";
-    if (select.value !== wanted) select.value = wanted;
+    for (const option of menu.children) {
+      option.setAttribute("aria-selected", option.dataset.index === String(selected) ? "true" : "false");
+    }
   }
 
   function initScreenPicker() {
-    const select = $("fps-screen");
-    if (!select) return;
-    select.addEventListener("change", async () => {
-      const index = Number(select.value);
-      try {
-        await fetch("/api/fps_screen", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ index }),
-        });
-      } catch (_) {
-        // The next snapshot keeps the last known selection if the request failed.
+    const picker = $("fps-screen");
+    const menu = $("fps-screen-menu");
+    if (!picker || !menu) return;
+    picker.addEventListener("click", (event) => {
+      event.stopPropagation();
+      const open = menu.hidden;
+      menu.hidden = !open;
+      picker.setAttribute("aria-expanded", String(open));
+    });
+    picker.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        picker.click();
+      } else if (event.key === "Escape") {
+        closeScreenMenu();
       }
     });
+    menu.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeScreenMenu();
+    });
+    document.addEventListener("click", () => closeScreenMenu());
   }
 
   function applySystem(system) {
@@ -485,6 +544,16 @@
     const screen = selectedDisplay || primaryDisplay;
     const screenName = (screen && screen.label) || "SCREEN";
     const hasPanel = !!(screen && screen.hz);
+    const mode = active ? "fps" : "refresh";
+    if (lastFpsMode && mode !== lastFpsMode) {
+      const panel = $("fps-panel");
+      panel.classList.remove("fps-mode-switch");
+      void panel.offsetWidth;
+      panel.classList.add("fps-mode-switch");
+      clearTimeout(fpsModeTimer);
+      fpsModeTimer = setTimeout(() => panel.classList.remove("fps-mode-switch"), 460);
+    }
+    lastFpsMode = mode;
     const holder = $("fps-value").parentElement;
     holder.classList.toggle("off", !active && !hasPanel);
     $("fps-label").textContent = active ? "FRAME RATE / 帧率" : hasPanel ? "REFRESH RATE / 刷新率" : "FRAME RATE / 帧率";
@@ -493,19 +562,16 @@
       $("fps-unit").textContent = "FPS";
       $("fps-frame").textContent = `${fmt(fps.frame_ms, 1)} ms`;
       $("fps-app").textContent = `${(fps.app || "3D APPLICATION").toUpperCase()} · ${screenName} · PID ${fps.pid || "--"}`;
-      $("fps-source").textContent = stale ? `${screenName} · HOLD` : `${screenName} · ${fps.source || "RTSS"}`;
     } else if (hasPanel) {
       $("fps-value").textContent = fmt(screen.hz, 0);
       $("fps-unit").textContent = "HZ";
       $("fps-frame").textContent = "--";
       $("fps-app").textContent = `${screenName} PANEL · ${screen.width}×${screen.height} · GAME FPS --`;
-      $("fps-source").textContent = `PANEL · ${screen.hz}Hz`;
     } else {
       $("fps-value").textContent = "STANDBY";
       $("fps-unit").textContent = "FPS";
       $("fps-frame").textContent = "--";
       $("fps-app").textContent = `NO 3D APP ON ${screenName} / 等待三维程序`;
-      $("fps-source").textContent = fps.reason === "RTSS shared memory not found" ? `${screenName} · RTSS OFF` : `${screenName} · IDLE`;
     }
     if (screen && screen.width) {
       $("fps-view").textContent = `${Math.round(screen.width)}×${Math.round(screen.height)} · ${screen.hz || "--"}Hz`;
@@ -558,14 +624,6 @@
     $("weather-alert").textContent = alert.text || "无极端天气预警";
     $("weather-alert").classList.toggle("danger", alert.level === "high");
     $("weather-alert").classList.toggle("hot", alert.level === "medium");
-
-    let status = "OFFLINE";
-    if (w.ok && w.updated) {
-      const d = new Date(w.updated * 1000);
-      status = `${w.stale ? "CACHED" : "LIVE"} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    }
-    $("weather-status").textContent = status;
-    $("weather-status").title = w.error || "";
 
     const clockOf = (iso) => (iso && iso.length >= 16 ? iso.slice(11, 16) : "--:--");
     $("sunrise").textContent = clockOf(w.sunrise);
@@ -785,19 +843,716 @@
     document.addEventListener("dblclick", () => document.body.classList.toggle("idle"));
   }
 
+  /* ---------- weather / agenda ---------- */
+
+  let scheduleItems = [];
+  let agendaCursor = new Date();
+  let agendaSelected = "";
+  let agendaRotateTimer = 0;
+  let agendaViewTimer = 0;
+  let agendaEnterTimer = 0;
+  let agendaRotateMin = 3;
+  let editingAgendaId = "";
+  let activeAgendaReminder = null;
+  let agendaBlinkTimer = 0;
+  const agendaAck = new Set();
+  const agendaSnooze = new Map();
+  const agendaLastDue = new Map();
+
+  function agendaKey(date) {
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+
+  function agendaStart(item) {
+    return new Date(`${item.date}T${item.start || "00:00"}:00`);
+  }
+
+  function agendaEnd(item) {
+    return new Date(`${item.date}T${item.end || item.start || "00:00"}:00`);
+  }
+
+  function agendaStatus(item) {
+    if (item.done) return { key: "done", text: "已完成" };
+    const now = new Date();
+    if (now >= agendaEnd(item)) return { key: "expired", text: "未完成" };
+    if (now >= agendaStart(item)) return { key: "active", text: "进行中" };
+    return { key: "pending", text: "待完成" };
+  }
+
+  function agendaTimeValue(date) {
+    return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  }
+
+  function agendaPlusHour(value) {
+    const [hour, minute] = String(value || "09:00").split(":").map(Number);
+    const total = ((hour || 0) * 60 + (minute || 0) + 60) % 1440;
+    return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+  }
+
+  function agendaImportance() {
+    const checked = document.querySelector('input[name="agenda-importance"]:checked');
+    return checked && checked.value === "important" ? "important" : "normal";
+  }
+
+  function setAgendaImportance(value) {
+    const checked = document.querySelector(`input[name="agenda-importance"][value="${value}"]`);
+    if (checked) checked.checked = true;
+  }
+
+  function setAgendaOffset(totalMinutes) {
+    const total = Math.max(0, Number(totalMinutes) || 0);
+    $("agenda-remind-days").value = Math.floor(total / 1440);
+    $("agenda-remind-hours").value = Math.floor((total % 1440) / 60);
+    $("agenda-remind-minutes").value = total % 60;
+  }
+
+  function agendaOffset() {
+    return Math.max(0, Number($("agenda-remind-days").value || 0)) * 1440
+      + Math.max(0, Number($("agenda-remind-hours").value || 0)) * 60
+      + Math.max(0, Number($("agenda-remind-minutes").value || 0));
+  }
+
+  function agendaItemsOn(date) {
+    return scheduleItems
+      .filter((item) => item.date === date)
+      .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  }
+
+  function agendaDotClass(item) {
+    const status = agendaStatus(item);
+    if (status.key === "done") return "done";
+    if (status.key === "expired") return "expired";
+    if (item.importance === "important") return "important";
+    return "";
+  }
+
+  function renderAgenda() {
+    const grid = $("agenda-grid");
+    if (!grid) return;
+    const year = agendaCursor.getFullYear();
+    const month = agendaCursor.getMonth();
+    $("agenda-month").textContent = `${year}.${pad(month + 1)}`;
+    const first = new Date(year, month, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const start = new Date(year, month, 1 - offset);
+    const today = agendaKey(new Date());
+    grid.innerHTML = "";
+    for (let i = 0; i < 42; i += 1) {
+      const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const key = agendaKey(date);
+      const items = agendaItemsOn(key);
+      const cell = document.createElement("div");
+      cell.className = "agenda-day";
+      cell.dataset.date = key;
+      cell.setAttribute("role", "gridcell");
+      if (date.getMonth() !== month) cell.classList.add("outside");
+      if (key === today) cell.classList.add("today");
+      if (key === agendaSelected) cell.classList.add("selected");
+      const number = document.createElement("span");
+      number.textContent = String(date.getDate());
+      const dots = document.createElement("span");
+      dots.className = "agenda-dots";
+      for (const item of items.slice(0, 3)) {
+        const dot = document.createElement("i");
+        const dotClass = agendaDotClass(item);
+        if (dotClass) dot.className = dotClass;
+        dots.appendChild(dot);
+      }
+      cell.append(number, dots);
+      grid.appendChild(cell);
+    }
+
+    const selectedDate = new Date(`${agendaSelected}T00:00:00`);
+    $("agenda-day-label").textContent = `${pad(selectedDate.getMonth() + 1)}.${pad(selectedDate.getDate())} ${WEEK_EN[selectedDate.getDay()]} / ${WEEK_CN[selectedDate.getDay()]}`;
+    const host = $("agenda-list");
+    host.innerHTML = "";
+    const items = agendaItemsOn(agendaSelected);
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "agenda-empty";
+      empty.textContent = "当天暂无日程，点 + 添加";
+      host.appendChild(empty);
+      return;
+    }
+    for (const item of items) {
+      const status = agendaStatus(item);
+      const row = document.createElement("div");
+      row.className = "agenda-item";
+      if (item.importance === "important") row.classList.add("important");
+      if (status.key === "done") row.classList.add("done");
+      if (status.key === "expired") row.classList.add("expired");
+      const time = document.createElement("span");
+      time.className = "agenda-item-time";
+      time.textContent = `${item.start}–${item.end}`;
+      const title = document.createElement("span");
+      title.className = "agenda-item-title";
+      title.textContent = item.title;
+      const state = document.createElement("span");
+      state.className = "agenda-item-status";
+      state.textContent = status.text;
+      row.append(time, title, state);
+      row.addEventListener("click", () => openAgendaEditor(item));
+      host.appendChild(row);
+    }
+  }
+
+  function setAgendaPanel(mode, manual = false, animate = true) {
+    const previous = agendaPanel;
+    agendaPanel = mode;
+    const agenda = mode === "agenda";
+    const oldView = previous === "agenda" ? $("agenda-view") : $("weather-view");
+    const newView = agenda ? $("agenda-view") : $("weather-view");
+    $("weather-panel-label").textContent = agenda ? "AGENDA / 日程" : "WEATHER / 天气";
+    $("weather-toggle").textContent = agenda ? "WEATHER" : "AGENDA";
+    if (animate && previous !== mode) {
+      clearTimeout(agendaViewTimer);
+      clearTimeout(agendaEnterTimer);
+      // Phase 1: the old view leaves completely.
+      newView.hidden = true;
+      newView.classList.remove("view-in-right", "view-out-left");
+      oldView.hidden = false;
+      oldView.classList.remove("view-in-right");
+      oldView.classList.add("view-out-left");
+      agendaViewTimer = setTimeout(() => {
+        oldView.hidden = true;
+        oldView.classList.remove("view-out-left");
+        // Phase 2: only then does the new view enter from the right.
+        newView.hidden = false;
+        newView.classList.remove("view-in-right");
+        void newView.offsetWidth;
+        newView.classList.add("view-in-right");
+        agendaEnterTimer = setTimeout(() => {
+          newView.classList.remove("view-in-right");
+        }, 300);
+      }, 240);
+    } else {
+      clearTimeout(agendaViewTimer);
+      clearTimeout(agendaEnterTimer);
+      oldView.hidden = true;
+      newView.hidden = false;
+      newView.classList.remove("view-out-left", "view-in-right");
+    }
+    if (agenda) renderAgenda();
+    if (manual) resetAgendaRotate();
+  }
+
+  function resetAgendaRotate() {
+    clearInterval(agendaRotateTimer);
+    agendaRotateTimer = setInterval(() => {
+      if (!$("tour").hidden) return;
+      if (!$("agenda-editor").hidden || activeAgendaReminder) return;
+      setAgendaPanel(agendaPanel === "weather" ? "agenda" : "weather");
+    }, agendaRotateMin * 60000);
+  }
+
+  function closeAgendaEditor() {
+    $("agenda-editor").hidden = true;
+    editingAgendaId = "";
+  }
+
+  function openAgendaEditor(item = null) {
+    const today = agendaKey(new Date());
+    const date = item ? item.date : (agendaSelected || today);
+    let start = item ? item.start : "";
+    if (!start) {
+      if (date === today) {
+        const later = new Date(Date.now() + 60 * 60000);
+        start = agendaTimeValue(later);
+      } else {
+        start = "09:00";
+      }
+    }
+    const end = item ? item.end : agendaPlusHour(start);
+    editingAgendaId = item ? item.id : "";
+    $("agenda-editor-title").textContent = item ? "编辑日程" : "添加日程";
+    $("agenda-date").value = date;
+    $("agenda-start").value = start;
+    $("agenda-end").value = end;
+    $("agenda-title").value = item ? item.title : "";
+    $("agenda-place").value = item ? item.place || "" : "";
+    $("agenda-notes").value = item ? item.notes || "" : "";
+    setAgendaImportance(item && item.importance === "important" ? "important" : "normal");
+    setAgendaOffset(item ? item.remind_before : 10);
+    $("agenda-remind-count").value = item ? item.remind_count : 1;
+    $("agenda-remind-every").value = item ? item.remind_every : 5;
+    $("agenda-done").checked = Boolean(item && item.done);
+    $("agenda-delete").style.display = item ? "" : "none";
+    $("agenda-editor").hidden = false;
+    $("agenda-title").focus();
+  }
+
+  async function agendaRequest(url, options = {}) {
+    const response = await fetch(url, { cache: "no-store", ...options });
+    const data = await response.json();
+    if (!response.ok || data.ok === false) throw new Error(data.error || `HTTP ${response.status}`);
+    return data;
+  }
+
+  async function loadAgenda() {
+    try {
+      const data = await agendaRequest("/api/schedule");
+      scheduleItems = Array.isArray(data.items) ? data.items : [];
+      renderAgenda();
+      checkAgendaReminders();
+    } catch (_) {
+      scheduleItems = [];
+      renderAgenda();
+    }
+  }
+
+  async function saveAgenda(event) {
+    event.preventDefault();
+    const payload = {
+      id: editingAgendaId,
+      date: $("agenda-date").value,
+      start: $("agenda-start").value,
+      end: $("agenda-end").value,
+      title: $("agenda-title").value,
+      place: $("agenda-place").value,
+      notes: $("agenda-notes").value,
+      importance: agendaImportance(),
+      remind_before: agendaOffset(),
+      remind_count: Number($("agenda-remind-count").value || 0),
+      remind_every: Number($("agenda-remind-every").value || 5),
+      done: $("agenda-done").checked,
+    };
+    try {
+      const data = await agendaRequest("/api/schedule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const item = data.item;
+      const index = scheduleItems.findIndex((entry) => entry.id === item.id);
+      if (index >= 0) scheduleItems[index] = item;
+      else scheduleItems.push(item);
+      agendaAck.delete(item.id);
+      agendaSnooze.delete(item.id);
+      agendaLastDue.delete(item.id);
+      agendaSelected = item.date;
+      agendaCursor = new Date(`${item.date}T00:00:00`);
+      closeAgendaEditor();
+      renderAgenda();
+    } catch (_) {
+      // Keep the editor open so the user can retry.
+    }
+  }
+
+  async function deleteAgenda() {
+    if (!editingAgendaId) return;
+    try {
+      await agendaRequest("/api/schedule/delete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: editingAgendaId }),
+      });
+      scheduleItems = scheduleItems.filter((item) => item.id !== editingAgendaId);
+      closeAgendaEditor();
+      renderAgenda();
+    } catch (_) {
+      // Keep the editor open.
+    }
+  }
+
+  function playAgendaDing() {
+    try {
+      const AudioCtor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtor) return;
+      if (!window.__agendaAudio) window.__agendaAudio = new AudioCtor();
+      const ctx = window.__agendaAudio;
+      if (ctx.state === "suspended") ctx.resume();
+      [0, 0.3].forEach((offset) => {
+        const oscillator = ctx.createOscillator();
+        const gain = ctx.createGain();
+        oscillator.type = "sine";
+        oscillator.frequency.value = 880;
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + offset + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + offset + 0.16);
+        oscillator.connect(gain).connect(ctx.destination);
+        oscillator.start(ctx.currentTime + offset);
+        oscillator.stop(ctx.currentTime + offset + 0.18);
+      });
+    } catch (_) {
+      // Audio is optional; the visual alert still works.
+    }
+  }
+
+  function clearAgendaBlink() {
+    clearTimeout(agendaBlinkTimer);
+    agendaBlinkTimer = 0;
+    $("weather-panel").classList.remove("reminder-alert", "important");
+  }
+
+  function hideAgendaReminder() {
+    $("agenda-reminder").hidden = true;
+    activeAgendaReminder = null;
+    clearAgendaBlink();
+    resetAgendaRotate();
+  }
+
+  function triggerAgendaReminder(item) {
+    if (activeAgendaReminder) return;
+    if (!$("agenda-editor").hidden) closeAgendaEditor();
+    activeAgendaReminder = item;
+    setAgendaPanel("agenda");
+    $("agenda-reminder-title").textContent = item.title;
+    $("agenda-reminder-time").textContent = `${item.start}–${item.end}`;
+    $("agenda-reminder-meta").textContent = [item.place, item.notes].filter(Boolean).join(" · ") || "日程提醒";
+    $("agenda-reminder").classList.toggle("important", item.importance === "important");
+    $("agenda-reminder").hidden = false;
+    const panel = $("weather-panel");
+    panel.classList.remove("important");
+    panel.classList.toggle("important", item.importance === "important");
+    panel.classList.remove("reminder-alert");
+    void panel.offsetWidth;
+    panel.classList.add("reminder-alert");
+    clearTimeout(agendaBlinkTimer);
+    agendaBlinkTimer = setTimeout(() => {
+      clearAgendaBlink();
+      if (activeAgendaReminder) {
+        $("agenda-reminder").hidden = true;
+        activeAgendaReminder = null;
+        resetAgendaRotate();
+      }
+    }, 20000);
+    playAgendaDing();
+  }
+
+  function acknowledgeAgendaReminder() {
+    if (activeAgendaReminder) agendaAck.add(activeAgendaReminder.id);
+    hideAgendaReminder();
+  }
+
+  function snoozeAgendaReminder() {
+    if (!activeAgendaReminder) return;
+    agendaSnooze.set(activeAgendaReminder.id, Date.now() + 5 * 60000);
+    hideAgendaReminder();
+  }
+
+  function reminderTimes(item) {
+    const count = Math.max(0, Number(item.remind_count) || 0);
+    const before = Math.max(0, Number(item.remind_before) || 0);
+    const every = Math.max(1, Number(item.remind_every) || 5);
+    const start = agendaStart(item);
+    const times = [];
+    for (let i = 0; i < count; i += 1) {
+      const due = new Date(start.getTime() - (before + i * every) * 60000);
+      if (due <= start) times.push(due);
+    }
+    return times;
+  }
+
+  function checkAgendaReminders() {
+    const now = new Date();
+    if (activeAgendaReminder) {
+      if (now >= agendaEnd(activeAgendaReminder)) hideAgendaReminder();
+      return;
+    }
+    for (const item of scheduleItems) {
+      if (item.done || now >= agendaEnd(item) || agendaAck.has(item.id)) continue;
+      const snoozeUntil = agendaSnooze.get(item.id);
+      if (snoozeUntil) {
+        if (now.getTime() < snoozeUntil) continue;
+        agendaSnooze.delete(item.id);
+        triggerAgendaReminder(item);
+        return;
+      }
+      const dueList = reminderTimes(item);
+      let due = null;
+      for (const time of dueList) {
+        if (time <= now) due = time;
+      }
+      if (!due) continue;
+      const last = agendaLastDue.get(item.id) || 0;
+      if (due.getTime() > last) {
+        agendaLastDue.set(item.id, due.getTime());
+        triggerAgendaReminder(item);
+        return;
+      }
+    }
+  }
+
+  function initAgenda() {
+    agendaSelected = agendaKey(new Date());
+    agendaCursor = new Date(`${agendaSelected}T00:00:00`);
+    agendaCursor.setDate(1);
+    const storedRotate = Number(localStorage.getItem("endfieldAgendaRotate"));
+    if ([1, 3, 5, 10, 15, 30].includes(storedRotate)) agendaRotateMin = storedRotate;
+    $("agenda-rotate").value = String(agendaRotateMin);
+    $("agenda-rotate").addEventListener("change", () => {
+      agendaRotateMin = Math.max(1, Number($("agenda-rotate").value) || 3);
+      localStorage.setItem("endfieldAgendaRotate", String(agendaRotateMin));
+      resetAgendaRotate();
+    });
+    $("weather-toggle").addEventListener("click", () => {
+      setAgendaPanel(agendaPanel === "weather" ? "agenda" : "weather", true);
+    });
+    $("agenda-prev").addEventListener("click", () => {
+      agendaCursor.setMonth(agendaCursor.getMonth() - 1);
+      renderAgenda();
+    });
+    $("agenda-next").addEventListener("click", () => {
+      agendaCursor.setMonth(agendaCursor.getMonth() + 1);
+      renderAgenda();
+    });
+    $("agenda-add").addEventListener("click", () => {
+      setAgendaPanel("agenda", true);
+      openAgendaEditor();
+    });
+    $("agenda-grid").addEventListener("click", (event) => {
+      const cell = event.target.closest(".agenda-day");
+      if (!cell || !cell.dataset.date) return;
+      agendaSelected = cell.dataset.date;
+      const selected = new Date(`${agendaSelected}T00:00:00`);
+      if (selected.getMonth() !== agendaCursor.getMonth()) {
+        agendaCursor = new Date(selected.getFullYear(), selected.getMonth(), 1);
+      }
+      renderAgenda();
+    });
+    $("agenda-form").addEventListener("submit", saveAgenda);
+    $("agenda-close").addEventListener("click", closeAgendaEditor);
+    $("agenda-cancel").addEventListener("click", closeAgendaEditor);
+    $("agenda-delete").addEventListener("click", deleteAgenda);
+    $("agenda-editor").addEventListener("click", (event) => {
+      if (event.target === $("agenda-editor")) closeAgendaEditor();
+    });
+    $("agenda-ok").addEventListener("click", acknowledgeAgendaReminder);
+    $("agenda-snooze").addEventListener("click", snoozeAgendaReminder);
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !$("agenda-editor").hidden) closeAgendaEditor();
+    });
+    setAgendaPanel("weather", false, false);
+    resetAgendaRotate();
+    loadAgenda();
+    setInterval(checkAgendaReminders, 1000);
+    setInterval(renderAgenda, 60000);
+  }
+
+  /* ---------- first-run tour ---------- */
+
+  const TOUR_STEPS = [
+    {
+      selector: ".clock-panel",
+      title: "当地时间",
+      body: "显示系统时间、日期、星期和日出日落，并跟随系统时区。",
+    },
+    {
+      selector: "#weather-panel",
+      view: "weather",
+      title: "天气与日程",
+      body: "天气显示温度、湿度、风速和预报。右上角可切换天气与日程，并设置自动轮换分钟数；日程支持日历、重要性和提醒。",
+    },
+    {
+      selector: ".weather-head-actions",
+      view: "weather",
+      title: "天气与日程切换",
+      body: "左侧按钮切换天气和日程；右侧自动间隔可选择 1、3、5、10、15、30 分钟。手动切换会重新计时。",
+    },
+    {
+      selector: "#agenda-view",
+      view: "agenda",
+      title: "日程日期选择",
+      body: "左右箭头翻月，点击日期查看当天日程，点“添加”安排新日程。",
+    },
+    {
+      selector: "#cpu-panel",
+      title: "中央处理器",
+      body: "显示处理器占用、温度、功耗、频率和最近负载曲线。",
+    },
+    {
+      selector: "#gpu-panel",
+      title: "图形处理器",
+      body: "显示显卡占用、温度、功耗、频率和最近负载曲线。",
+    },
+    {
+      selector: ".thermal-panel",
+      title: "温度",
+      body: "集中显示处理器和显卡温度，接近阈值时会变色。",
+    },
+    {
+      selector: ".memory-panel",
+      title: "内存与存储",
+      body: "显示内存、显存和各硬盘分区的使用情况。",
+    },
+    {
+      selector: "#fps-panel",
+      title: "帧率与刷新率",
+      body: "有三维程序时显示帧率，没有时显示刷新率；右上角可选择显示器。",
+    },
+    {
+      selector: ".fps-screen-pick",
+      title: "帧率来源显示器",
+      body: "点这里选择主显示器或副显示器，统计所选屏幕上的三维程序帧率或刷新率。",
+    },
+    {
+      selector: ".fps-main",
+      title: "刷新率与帧率切换",
+      body: "没有三维程序时显示刷新率，检测到程序帧率后自动切换为帧率，并保留负载曲线。",
+    },
+    {
+      selector: ".runtime-panel",
+      title: "运行状态",
+      body: "显示运行时长、启动时间和总功率估算。",
+    },
+    {
+      selector: ".audio-panel",
+      title: "系统音频",
+      body: "显示系统声音的实时频谱和输出电平。",
+    },
+    {
+      selector: ".net-panel",
+      title: "网络",
+      body: "显示上下行速度、无线网络、信号质量、延迟和网络地址。",
+    },
+    {
+      selector: ".topbar",
+      view: "weather",
+      title: "顶栏与帮助",
+      body: "右上角问号可重新打开教程，退出按钮关闭界面；按全屏键切换全屏。",
+    },
+  ];
+
+  let tourIndex = 0;
+  let tourResizeBound = false;
+
+  function positionTour() {
+    const step = TOUR_STEPS[tourIndex];
+    if (!step) return;
+    const target = document.querySelector(step.selector);
+    const spot = $("tour-spot");
+    const card = document.querySelector(".tour-card");
+    if (!target || !spot || !card) return;
+    const rect = target.getBoundingClientRect();
+    const pad = 6;
+    spot.style.left = `${rect.left - pad}px`;
+    spot.style.top = `${rect.top - pad}px`;
+    spot.style.width = `${rect.width + pad * 2}px`;
+    spot.style.height = `${rect.height + pad * 2}px`;
+
+    const cardWidth = Math.min(390, window.innerWidth - 28);
+    card.style.width = `${cardWidth}px`;
+    const cardHeight = card.offsetHeight || 190;
+    let top = rect.bottom + 14;
+    if (top + cardHeight > window.innerHeight - 10) {
+      top = rect.top - cardHeight - 14;
+    }
+    top = Math.max(10, Math.min(window.innerHeight - cardHeight - 10, top));
+    let left = Math.max(10, Math.min(window.innerWidth - cardWidth - 10, rect.left));
+    if (left + cardWidth > window.innerWidth - 10) left = window.innerWidth - cardWidth - 10;
+    card.style.left = `${left}px`;
+    card.style.top = `${top}px`;
+  }
+
+  function renderTour() {
+    const step = TOUR_STEPS[tourIndex];
+    if (!step) return;
+    if (step.view) setAgendaPanel(step.view, false, false);
+    $("tour-step").textContent = `${pad(tourIndex + 1)} / ${pad(TOUR_STEPS.length)}`;
+    $("tour-title").textContent = step.title;
+    $("tour-body").textContent = step.body;
+    $("tour-prev").disabled = tourIndex === 0;
+    $("tour-next").textContent = tourIndex === TOUR_STEPS.length - 1 ? "完成" : "下一步";
+    requestAnimationFrame(() => {
+      positionTour();
+      requestAnimationFrame(positionTour);
+    });
+  }
+
+  function openTour() {
+    tourIndex = 0;
+    $("tour").hidden = false;
+    renderTour();
+    $("tour-next").focus();
+  }
+
+  function closeTour() {
+    $("tour").hidden = true;
+    localStorage.setItem("endfieldTutorialDone", "1");
+  }
+
+  function initTour() {
+    $("tutorial-open").addEventListener("click", openTour);
+    $("tour-skip").addEventListener("click", closeTour);
+    $("tour-prev").addEventListener("click", () => {
+      if (tourIndex > 0) {
+        tourIndex -= 1;
+        renderTour();
+      }
+    });
+    $("tour-next").addEventListener("click", () => {
+      if (tourIndex >= TOUR_STEPS.length - 1) {
+        closeTour();
+      } else {
+        tourIndex += 1;
+        renderTour();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !$("tour").hidden) closeTour();
+    });
+    if (!tourResizeBound) {
+      tourResizeBound = true;
+      window.addEventListener("resize", () => {
+        if (!$("tour").hidden) positionTour();
+      });
+    }
+    if (localStorage.getItem("endfieldTutorialDone") !== "1") {
+      setTimeout(() => {
+        if ($("tour").hidden && $("agenda-editor").hidden && !activeAgendaReminder) openTour();
+      }, 1200);
+    }
+  }
+
   /* ---------- boot ---------- */
+
+  function performExit() {
+    const button = $("hud-exit");
+    if (button) button.disabled = true;
+    fetch("/api/quit", { method: "POST", cache: "no-store" }).catch(() => {}).finally(() => {
+      setTimeout(() => window.close(), 180);
+    });
+  }
+
+  function openExitConfirm(force = false) {
+    $("exit-remember").checked = false;
+    $("exit-confirm").dataset.force = force ? "1" : "";
+    $("exit-confirm").hidden = false;
+    $("exit-cancel").focus();
+  }
+
+  function closeExitConfirm() {
+    $("exit-confirm").hidden = true;
+    $("exit-confirm").dataset.force = "";
+  }
 
   function initExit() {
     const button = $("hud-exit");
     if (!button) return;
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      try {
-        await fetch("/api/quit", { method: "POST", cache: "no-store" });
-      } catch (_) {
-        // The window can still close if the local server dropped first.
+    button.addEventListener("click", (event) => {
+      const direct = localStorage.getItem("endfieldExitMode") === "direct";
+      if (direct && !event.shiftKey) {
+        performExit();
+        return;
       }
-      setTimeout(() => window.close(), 180);
+      openExitConfirm(event.shiftKey);
+    });
+    $("exit-cancel").addEventListener("click", closeExitConfirm);
+    $("exit-confirm").addEventListener("click", (event) => {
+      if (event.target === $("exit-confirm")) closeExitConfirm();
+    });
+    $("exit-accept").addEventListener("click", () => {
+      const force = $("exit-confirm").dataset.force === "1";
+      if ($("exit-remember").checked) {
+        localStorage.setItem("endfieldExitMode", "direct");
+      } else if (force) {
+        localStorage.removeItem("endfieldExitMode");
+      }
+      closeExitConfirm();
+      performExit();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !$("exit-confirm").hidden) closeExitConfirm();
     });
   }
 
@@ -809,6 +1564,8 @@
     buildGpuStrip();
     initExit();
     initScreenPicker();
+    initAgenda();
+    initTour();
     tickClock();
     setInterval(tickClock, 250);
     setInterval(watchdog, 1000);

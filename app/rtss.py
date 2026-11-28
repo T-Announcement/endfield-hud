@@ -10,6 +10,8 @@ import struct
 import time
 from ctypes import wintypes
 
+from .text import decode_windows_text
+
 MAPPING_NAME = "RTSSSharedMemoryV2"
 RTSS_SIGNATURE = 0x52545353  # 'RTSS'
 FILE_MAP_READ = 0x0004
@@ -64,7 +66,7 @@ class Rtss:
                 pid = struct.unpack_from("<I", apps, off)[0]
                 if pid == 0:
                     continue
-                name = apps[off + 4:off + 4 + MAX_PATH].split(b"\x00", 1)[0].decode("mbcs", "replace")
+                name = decode_windows_text(apps[off + 4:off + 4 + MAX_PATH])
                 flags, t0, t1, frames, frame_time = struct.unpack_from("<5I", apps, off + 264)
                 if t1 == 0 or frames == 0:
                     continue
