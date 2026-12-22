@@ -42,7 +42,7 @@ class Mahm:
         handle = _k32.OpenFileMappingW(FILE_MAP_READ, False, MAPPING_NAME)
         if not handle:
             return {"ok": False, "reason": "MAHM mapping not found (MSI Afterburner not running?)"}
-        base = _k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 0)
+        base = _k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 32)
         if not base:
             _k32.CloseHandle(handle)
             return {"ok": False, "reason": "MapViewOfFile failed"}
@@ -51,12 +51,16 @@ class Mahm:
             signature, version, header_size, num_entries, entry_size, poll_time, num_gpus, gpu_entry_size = header
             if signature != MAHM_SIGNATURE:
                 return {"ok": False, "reason": f"bad MAHM signature 0x{signature:08X}"}
-            if not (16 <= header_size <= 256 and 0 < num_entries <= 512 and 200 <= entry_size <= 4096):
+            if not (16 <= header_size <= 256 and 0 < num_entries <= 512 and 5 * MAX_PATH + 24 <= entry_size <= 4096):
                 return {"ok": False, "reason": "unexpected MAHM header layout"}
-            if not (0 <= num_gpus <= 16 and 200 <= gpu_entry_size <= 4096):
+            if not (0 <= num_gpus <= 16 and (not num_gpus or 5 * MAX_PATH + 4 <= gpu_entry_size <= 4096)):
                 return {"ok": False, "reason": "unexpected MAHM GPU layout"}
 
             total = header_size + num_entries * entry_size + num_gpus * gpu_entry_size
+            _k32.UnmapViewOfFile(base)
+            base = _k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, total)
+            if not base:
+                return {"ok": False, "reason": "MAHM table unavailable"}
             data = ctypes.string_at(base, total)
 
             entries = []
@@ -98,7 +102,8 @@ class Mahm:
                 "gpus": gpus,
             }
         finally:
-            _k32.UnmapViewOfFile(base)
+            if base:
+                _k32.UnmapViewOfFile(base)
             _k32.CloseHandle(handle)
 
     @staticmethod

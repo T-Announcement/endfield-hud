@@ -95,7 +95,7 @@
             <div class="weather-temp"><span id="weather-temp">--</span><em>°C</em></div>
             <div class="weather-side">
               <div class="weather-text" id="weather-text">正在建立气象链路</div>
-              <div class="weather-city" id="weather-city">北京 · 海淀</div>
+              <div class="weather-city" id="weather-city">定位中</div>
             </div>
           </div>
           <div class="weather-body">
@@ -103,7 +103,7 @@
               <div><span class="k">体感 FEELS</span><b id="weather-feels">--°</b></div>
               <div><span class="k">湿度 HUM</span><b id="weather-humidity">--%</b></div>
               <div><span class="k">风速 WIND</span><b id="weather-wind">--</b></div>
-              <div><span class="k">空气 AQI</span><span class="weather-aqi"><b id="weather-aqi">--</b><i id="weather-aqi-level">--</i></span></div>
+              <div><span class="k">空气 US AQI</span><span class="weather-aqi"><b id="weather-aqi">--</b><i id="weather-aqi-level">--</i></span></div>
               <div class="alert-row"><span class="k">极端天气预警</span><b id="weather-alert">--</b></div>
             </div>
             <div class="forecast" id="forecast"></div>
@@ -185,7 +185,7 @@
             <div class="big-readout"><span class="l">TOTAL LOAD</span><span class="v" id="cpu-load">0.0%</span></div>
             <div class="kv"><span>封装温度 PACKAGE</span><b id="cpu-temp">--</b></div>
             <div class="kv" id="cpu-power-row"><span>功率 POWER</span><b id="cpu-power">--</b></div>
-            <div class="kv"><span>峰值频率 CLOCK</span><b id="cpu-clock">--</b></div>
+            <div class="kv"><span>频率 CLOCK</span><b id="cpu-clock">--</b></div>
           </div>
         </div>
         <div class="chart-wrap"><span class="chart-label">LOAD HISTORY / 90S</span><canvas id="cpu-chart"></canvas></div>
@@ -195,7 +195,7 @@
       <article class="panel compute-panel" id="gpu-panel">
         <div class="panel-head">
           <span class="ph-label">GPU / 图形处理器</span>
-          <span class="ph-code" id="gpu-code">NODE-02 · RTX</span>
+          <span class="ph-code" id="gpu-code">NODE-02 · GPU</span>
         </div>
         <div class="compute-body">
           <div class="gauge-wrap">
@@ -248,7 +248,7 @@
       <article class="panel memory-panel">
         <div class="panel-head">
           <span class="ph-label">MEMORY / 存储</span>
-          <span class="ph-code">DDR5 · GDDR6</span>
+          <span class="ph-code">RAM · VRAM</span>
         </div>
         <div class="mem-block">
           <div class="mem-head"><span class="mem-name">RAM</span><span class="mem-pct" id="ram-pct">--%</span></div>
@@ -370,7 +370,7 @@
   </div>
 
   <footer class="footer">
-    <div class="footer-left"><span class="hazard"></span> MAHM v2 + RTSS v2.15 &nbsp;//&nbsp; OPEN-METEO &nbsp;//&nbsp; LOCAL ONLY</div>
+    <div class="footer-left"><span class="hazard"></span> HUD 2.0 &nbsp;//&nbsp; OPEN-METEO &nbsp;//&nbsp; LOCAL HUD</div>
     <div class="footer-mid" id="footer-ticker">AWAITING TELEMETRY…</div>
     <div class="footer-right">F 全屏 &nbsp;·&nbsp; 双击隐藏光标 &nbsp;·&nbsp; SYS <b id="footer-uptime">--</b></div>
   </footer>

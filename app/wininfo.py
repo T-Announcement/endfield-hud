@@ -65,7 +65,7 @@ _display_cache: tuple[float, dict] | None = None
 def _monitors_raw() -> list[dict]:
     global _monitor_cache
     now = time.time()
-    if _monitor_cache and now - _monitor_cache[0] < 10:
+    if _monitor_cache and now - _monitor_cache[0] < 3:
         return _monitor_cache[1]
     monitors: list[dict] = []
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HMONITOR, wintypes.HDC,
@@ -113,7 +113,7 @@ def list_monitors() -> list[dict]:
 def primary_display() -> dict:
     global _display_cache
     now = time.time()
-    if _display_cache and now - _display_cache[0] < 10:
+    if _display_cache and now - _display_cache[0] < 3:
         return _display_cache[1]
     monitors = _monitors_raw()
     primary = next((m for m in monitors if m["primary"]), monitors[0] if monitors else None)

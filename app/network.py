@@ -15,7 +15,8 @@ CREATE_NO_WINDOW = 0x08000000
 
 
 class NetworkMonitor:
-    def __init__(self) -> None:
+    def __init__(self, latency_probe=True) -> None:
+        self.latency_probe = latency_probe
         self._lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
@@ -52,9 +53,6 @@ class NetworkMonitor:
     def start(self) -> None:
         if self._thread and self._thread.is_alive():
             return
-        self._detect_interface()
-        self._read_wifi()
-        self._measure_latency()
         self._thread = threading.Thread(target=self._loop, name="network", daemon=True)
         self._thread.start()
 
@@ -62,22 +60,28 @@ class NetworkMonitor:
         self._stop.set()
 
     def _loop(self) -> None:
+        self._detect_interface()
         while not self._stop.is_set():
             now = time.time()
             self._sample_io(now)
-            if now - self._last_latency >= 5:
+            if self.latency_probe and now - self._last_latency >= 5:
                 self._measure_latency()
             if now - self._last_wifi >= 30:
+                previous = self._iface
+                self._detect_interface()
                 self._read_wifi()
+                if self._iface != previous:
+                    self._last_io = 0
+                    self._last_rx = self._last_tx = None
             self._stop.wait(1.0)
 
     def _detect_interface(self) -> None:
         ip = ""
         try:
-            probe = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-            probe.connect(("223.5.5.5", 53))
-            ip = probe.getsockname()[0]
-            probe.close()
+            # UDP connect selects a route without transmitting a datagram.
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+                probe.connect(("223.5.5.5", 53))
+                ip = probe.getsockname()[0]
         except Exception:
             pass
         iface = ""
@@ -92,7 +96,11 @@ class NetworkMonitor:
         except Exception:
             pass
         if not iface:
-            for name, stats in psutil.net_if_stats().items():
+            try:
+                interfaces = psutil.net_if_stats()
+            except OSError:
+                interfaces = {}
+            for name, stats in interfaces.items():
                 if stats.isup and not name.lower().startswith("loopback"):
                     iface = name
                     break
@@ -119,6 +127,7 @@ class NetworkMonitor:
 
     def _read_wifi(self) -> None:
         self._last_wifi = time.time()
+        self._ssid, self._signal, self._band = "", None, ""
         try:
             out = subprocess.run(["netsh", "wlan", "show", "interfaces"], capture_output=True,
                                  timeout=4, creationflags=CREATE_NO_WINDOW).stdout
@@ -141,14 +150,8 @@ class NetworkMonitor:
             self._signal = int(signal.group(1))
         if band:
             self._band = band.group(1).strip()
-        if self._ssid:
-            self._iface = self._wifi_iface()
-            try:
-                stats = psutil.net_if_stats().get(self._iface)
-                if stats and stats.speed:
-                    self._link_mbps = int(stats.speed)
-            except Exception:
-                pass
+        if self._iface and self._iface != self._wifi_iface():
+            self._ssid, self._signal, self._band = "", None, ""
 
     def _measure_latency(self) -> None:
         self._last_latency = time.time()
@@ -194,7 +197,7 @@ class NetworkMonitor:
                 "rx_mbps": round(self._rx_mbps, 2),
                 "tx_mbps": round(self._tx_mbps, 2),
                 "ping_ms": self._ping_ms,
-                "online": self._online,
+                "online": self._online if self.latency_probe else None,
                 "updated": time.time(),
             })
             return dict(self._data)

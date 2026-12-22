@@ -14,11 +14,12 @@
 
   const hist = { cpu: [], gpu: [], fps: [] };
   const HIST_LEN = 90;
-  const peaks = new Array(64).fill(0);
+  const peaks = new Array(128).fill(0);
   let lastSysTs = 0;
   let lastFrameAt = performance.now();
   let lastWeatherKey = "";
   let lastAudio = null;
+  let peaksFalling = false;
   let lastLink = "sync";
   let lastTickerAt = 0;
   let linkTimer = null;
@@ -93,11 +94,11 @@
     }
   }
 
-  function buildCoreBars() {
+  function buildCoreBars(count = 0) {
     const host = $("cpu-cores");
-    if (host.childElementCount !== 24) {
+    if (host.childElementCount !== count) {
       host.innerHTML = "";
-      for (let i = 0; i < 24; i += 1) {
+      for (let i = 0; i < count; i += 1) {
         const bar = document.createElement("i");
         bar.className = "core-bar";
         bar.style.height = "4px";
@@ -136,8 +137,12 @@
     return `UTC${sign}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
   }
 
+  let clockSecond;
   function tickClock() {
     const d = new Date();
+    const second = Math.floor(d.getTime() / 1000);
+    if (clockSecond === second) return;
+    clockSecond = second;
     $("clock-hm").textContent = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
     $("clock-s").textContent = pad(d.getSeconds());
     $("clock-date").textContent = `${d.getFullYear()}.${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
@@ -266,12 +271,12 @@
   function setHot(el, value, threshold) {
     const v = Number(value);
     const valid = value !== null && value !== undefined && Number.isFinite(v);
-    el.classList.toggle("hot", valid && v >= threshold && v < 90);
-    el.classList.toggle("danger", valid && v >= 90);
+    el.classList.toggle("hot", valid && v >= threshold && v < 95);
+    el.classList.toggle("danger", valid && v >= 95);
   }
 
   function setCoreBars(values) {
-    buildCoreBars();
+    buildCoreBars(values.length);
     const bars = $("cpu-cores").children;
     for (let i = 0; i < bars.length; i += 1) {
       const v = clamp(num(values[i]) || 0, 0, 100);
@@ -306,10 +311,14 @@
     return d > 0 ? `${d}D ${pad(h)}:${pad(m)}` : `${pad(h)}:${pad(m)}`;
   }
 
+  let diskKey;
   function renderDisks(disks) {
     const host = $("disk-grid");
     if (!host) return;
     const list = Array.isArray(disks) ? disks : [];
+    const key = JSON.stringify(list);
+    if (diskKey === key) return;
+    diskKey = key;
     host.innerHTML = "";
     if (!list.length) {
       host.style.setProperty("--disk-cols", "1");
@@ -431,18 +440,15 @@
     if (!system || system.ts === lastSysTs) return;
     lastSysTs = system.ts;
     const cpu = system.cpu || {};
-    const showPower = Boolean(system.ui && system.ui.show_power);
-    $("cpu-power-row").hidden = !showPower;
-    $("runtime-boot-power").hidden = !showPower;
     const gpu = system.gpu || {};
     const ram = system.ram || {};
 
     $("cpu-usage").textContent = fmt(cpu.usage, 0);
     $("cpu-load").textContent = `${fmt(cpu.usage, 1)}%`;
     $("cpu-temp").textContent = cpu.temp === null || cpu.temp === undefined ? "--" : `${fmt(cpu.temp, 0)} °C`;
-    $("cpu-temp").classList.toggle("hot", num(cpu.temp) !== null && num(cpu.temp) >= 88 && num(cpu.temp) < 90);
-    $("cpu-temp").classList.toggle("danger", num(cpu.temp) !== null && num(cpu.temp) >= 90);
-    $("cpu-power").textContent = cpu.power === null || cpu.power === undefined ? "--" : `${fmt(cpu.power, 1)} W`;
+    $("cpu-temp").classList.toggle("hot", num(cpu.temp) !== null && num(cpu.temp) >= 92 && num(cpu.temp) < 95);
+    $("cpu-temp").classList.toggle("danger", num(cpu.temp) !== null && num(cpu.temp) >= 95);
+    $("cpu-power").textContent = num(cpu.power) === null ? "--" : fmt(cpu.power, 1) + " W";
     $("cpu-clock").textContent = cpu.clock === null || cpu.clock === undefined ? "--" : `${fmt(cpu.clock, 0)} MHz`;
     $("cpu-code").textContent = `${(cpu.physical || 0)}C · ${(cpu.logical || 0)}T`;
     setGauge("cpu-gauge", cpu.usage);
@@ -451,10 +457,11 @@
     $("gpu-usage").textContent = fmt(gpu.usage, 0);
     $("gpu-load").textContent = `${fmt(gpu.usage, 1)}%`;
     $("gpu-temp").textContent = gpu.temp === null || gpu.temp === undefined ? "--" : `${fmt(gpu.temp, 0)} °C`;
-    $("gpu-temp").classList.toggle("hot", num(gpu.temp) !== null && num(gpu.temp) >= 82 && num(gpu.temp) < 90);
-    $("gpu-temp").classList.toggle("danger", num(gpu.temp) !== null && num(gpu.temp) >= 90);
+    $("gpu-temp").classList.toggle("hot", num(gpu.temp) !== null && num(gpu.temp) >= 90 && num(gpu.temp) < 95);
+    $("gpu-temp").classList.toggle("danger", num(gpu.temp) !== null && num(gpu.temp) >= 95);
     $("gpu-power").textContent = gpu.power === null || gpu.power === undefined ? "--" : `${fmt(gpu.power, 1)} W`;
     $("gpu-clock").textContent = gpu.clock === null || gpu.clock === undefined ? "--" : `${fmt(gpu.clock, 0)} MHz`;
+    $("gpu-code").title = gpu.name || "";
     $("gpu-code").textContent = gpu.name ? gpu.name.replace(/NVIDIA\s+/i, "").toUpperCase() : "NODE-02";
     const vramPct = gpu.vram_used_mb !== null && gpu.vram_total_mb ? (gpu.vram_used_mb / gpu.vram_total_mb) * 100 : null;
     setGauge("gpu-gauge", gpu.usage);
@@ -477,24 +484,24 @@
     $("vram-sub").textContent = `${formatGB(gpu.vram_used_mb)} / ${formatGB(gpu.vram_total_mb)}`;
     renderDisks(system.disks);
 
-    setHot($("cpu-panel"), cpu.temp_max, 88);
-    setHot($("gpu-panel"), gpu.temp, 82);
+    setHot($("cpu-panel"), cpu.temp_max, 92);
+    setHot($("gpu-panel"), gpu.temp, 90);
 
     const cpuTemp = cpu.temp_max !== null && cpu.temp_max !== undefined ? cpu.temp_max : cpu.temp;
     $("thermal-cpu").innerHTML = `${fmt(cpuTemp, 0)}<em>°C</em>`;
-    $("thermal-cpu").classList.toggle("hot", (num(cpuTemp) || 0) >= 88 && (num(cpuTemp) || 0) < 90);
-    $("thermal-cpu").classList.toggle("danger", (num(cpuTemp) || 0) >= 90);
+    $("thermal-cpu").classList.toggle("hot", (num(cpuTemp) || 0) >= 92 && (num(cpuTemp) || 0) < 95);
+    $("thermal-cpu").classList.toggle("danger", (num(cpuTemp) || 0) >= 95);
     $("thermal-cpu-bar").style.width = `${clamp(num(cpuTemp) || 0, 0, 100)}%`;
-    $("thermal-cpu-bar").classList.toggle("hot", (num(cpuTemp) || 0) >= 88 && (num(cpuTemp) || 0) < 90);
-    $("thermal-cpu-bar").classList.toggle("danger", (num(cpuTemp) || 0) >= 90);
+    $("thermal-cpu-bar").classList.toggle("hot", (num(cpuTemp) || 0) >= 92 && (num(cpuTemp) || 0) < 95);
+    $("thermal-cpu-bar").classList.toggle("danger", (num(cpuTemp) || 0) >= 95);
     $("thermal-cpu-note").textContent = cpu.temp !== null && cpu.temp !== undefined ? `PKG ${fmt(cpu.temp, 0)}` : "PKG --";
 
     $("thermal-gpu").innerHTML = `${fmt(gpu.temp, 0)}<em>°C</em>`;
-    $("thermal-gpu").classList.toggle("hot", (num(gpu.temp) || 0) >= 82 && (num(gpu.temp) || 0) < 90);
-    $("thermal-gpu").classList.toggle("danger", (num(gpu.temp) || 0) >= 90);
+    $("thermal-gpu").classList.toggle("hot", (num(gpu.temp) || 0) >= 90 && (num(gpu.temp) || 0) < 95);
+    $("thermal-gpu").classList.toggle("danger", (num(gpu.temp) || 0) >= 95);
     $("thermal-gpu-bar").style.width = `${clamp(num(gpu.temp) || 0, 0, 100)}%`;
-    $("thermal-gpu-bar").classList.toggle("hot", (num(gpu.temp) || 0) >= 82 && (num(gpu.temp) || 0) < 90);
-    $("thermal-gpu-bar").classList.toggle("danger", (num(gpu.temp) || 0) >= 90);
+    $("thermal-gpu-bar").classList.toggle("hot", (num(gpu.temp) || 0) >= 90 && (num(gpu.temp) || 0) < 95);
+    $("thermal-gpu-bar").classList.toggle("danger", (num(gpu.temp) || 0) >= 95);
     $("thermal-gpu-note").textContent = gpu.mem_clock ? `${fmt(gpu.mem_clock, 0)} MHz VRAM` : "CORE";
 
     primaryDisplay = (system.display && system.display.primary) || null;
@@ -509,14 +516,11 @@
     } else {
       $("sys-boot").textContent = "--";
     }
+    const measured = system.total_power_source === "battery" && num(system.total_power) !== null;
+    $("sys-power-total").textContent = measured ? fmt(system.total_power, 1) : "--";
+    $("sys-power-src").textContent = measured ? "BATT" : "";
     $("sys-uptime").textContent = formatUptime(system.uptime_s);
     $("footer-uptime").textContent = formatUptime(system.uptime_s);
-    $("sys-power-total").textContent = system.total_power === null || system.total_power === undefined
-      ? "--" : fmt(system.total_power, 1);
-    $("sys-power-src").textContent = system.total_power === null || system.total_power === undefined
-      ? "" : system.total_power_source === "battery" ? "BATT" : "EST";
-
-    const sources = system.sources || {};
 
     applyFps(system.fps || {});
     applyNetwork(system.network || {});
@@ -584,15 +588,15 @@
     }
     drawHistory($("fps-chart"), active ? hist.fps : [], {
       dark: true,
-      max: Math.max(60, Math.max(0, ...hist.fps) * 1.15),
+      max: 240,
       emptyText: active ? "" : (hasPanel ? `NO 3D APP · PANEL ${screen.hz}HZ` : "STANDBY / NO 3D APP"),
     });
   }
 
   function applyNetwork(net) {
     const online = !!net.online;
-    $("net-status").textContent = online ? "ONLINE" : "OFFLINE";
-    $("net-status").style.color = online ? "var(--accent)" : "var(--danger)";
+    $("net-status").textContent = net.online === null ? "LOCAL" : online ? "ONLINE" : "OFFLINE";
+    $("net-status").style.color = net.online === null || online ? "var(--accent)" : "var(--danger)";
     $("net-down").textContent = fmt(net.rx_mbps, 1);
     $("net-up").textContent = fmt(net.tx_mbps, 1);
     $("net-ssid").textContent = net.ssid || "--";
@@ -615,8 +619,8 @@
     const hasData = w.temp !== null && w.temp !== undefined;
     $("weather-icon").innerHTML = ICONS[weatherIconType(w)] || ICONS.overcast;
     $("weather-temp").textContent = hasData ? fmt(w.temp, 0) : "--";
-    $("weather-text").textContent = w.ok ? (w.stale ? `${w.text || "--"} · 缓存` : w.text || "--") : "气象链路中断";
-    $("weather-city").textContent = w.city || "北京 · 海淀";
+    $("weather-text").textContent = w.disabled ? "气象已关闭" : w.ok ? (w.stale ? `${w.text || "--"} · 缓存` : w.text || "--") : "气象链路中断";
+    $("weather-city").textContent = w.disabled ? "--" : w.city || (w.ok ? "LOCAL" : "定位不可用");
     $("weather-feels").textContent = hasData ? `${fmt(w.feels, 0)}°` : "--°";
     $("weather-humidity").textContent = hasData ? `${fmt(w.humidity, 0)}%` : "--%";
     $("weather-wind").textContent = hasData ? `${fmt(w.wind, 1)} m/s` : "--";
@@ -625,7 +629,7 @@
     $("weather-aqi-level").classList.toggle("hot", (num(w.aqi) || 0) >= 100 && (num(w.aqi) || 0) < 150);
     $("weather-aqi-level").classList.toggle("danger", (num(w.aqi) || 0) >= 150);
     const alert = w.alert || {};
-    $("weather-alert").textContent = alert.text || "无极端天气预警";
+    $("weather-alert").textContent = alert.text || (w.ok ? "无极端天气预警" : "--");
     $("weather-alert").classList.toggle("danger", alert.level === "high");
     $("weather-alert").classList.toggle("hot", alert.level === "medium");
 
@@ -670,6 +674,7 @@
 
     const bands = (audio && audio.bands) || [];
     const n = Math.max(40, bands.length);
+    peaksFalling = false;
     const slot = w / n;
     const barW = Math.max(1, slot - Math.max(1.2, slot * 0.2));
     for (let i = 0; i < n; i += 1) {
@@ -685,6 +690,7 @@
         ctx.fillRect(x, y, barW, Math.min(3, bh));
       }
       peaks[i] = Math.max(v, (peaks[i] || 0) - 0.012);
+      if (peaks[i] > v) peaksFalling = true;
       if (peaks[i] > 0.02) {
         ctx.fillStyle = "rgba(242,180,0,0.9)";
         ctx.fillRect(x, plotH - peaks[i] * (plotH - 4) - 1, barW, 1);
@@ -728,14 +734,27 @@
     }
   }
 
+  function same(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+
   function applyAudio(audio) {
     if (!audio) return;
+    if (!peaksFalling && lastAudio && audio.samplerate === lastAudio.samplerate && audio.ok === lastAudio.ok && audio.enabled === lastAudio.enabled && audio.level === lastAudio.level
+        && same(audio.bands, lastAudio.bands) && same(audio.wave, lastAudio.wave)) return;
     lastAudio = audio;
     drawAudio(audio);
     const level = num(audio.level) || 0;
     const db = level <= 0.001 ? "-∞" : (20 * Math.log10(level)).toFixed(1);
-    $("audio-level").textContent = `${db} dB`;
-    $("audio-device").textContent = audio.enabled ? "SYSTEM OUTPUT · 48K" : "AUDIO DISABLED";
+    const shown = db + " dB";
+    if ($("audio-level").textContent !== shown) $("audio-level").textContent = shown;
+    const caption = "WASAPI LOOPBACK · " + (audio.samplerate || 48000) / 1000 + " kHz · FFT 4096";
+    const middle = document.querySelector(".audio-mid");
+    if (middle.textContent !== caption) middle.textContent = caption;
+    const device = audio.enabled ? "SYSTEM OUTPUT · " + (audio.samplerate || 48000) / 1000 + "K" : "AUDIO DISABLED";
+    if ($("audio-device").textContent !== device) $("audio-device").textContent = device;
   }
 
   /* ---------- link / ticker ---------- */
@@ -746,22 +765,22 @@
 
   function updateTicker(frame) {
     const now = performance.now();
-    if (now - lastTickerAt < 1000) return;
+    if (now - lastTickerAt < 500) return;
     lastTickerAt = now;
     const system = frame.system || {};
     const sources = system.sources || {};
     const weather = frame.weather || {};
     const net = system.network || {};
-    const primary = (system.display && system.display.primary) || {};
+    const primary = selectedDisplay || (system.display && system.display.primary) || {};
     const bits = [
       sources.sensor_cpu ? "SENSOR BRIDGE OK"
         : sources.cpu_temp_source === "mahm" ? "SENSOR FALLBACK: AB"
         : sources.sensor ? "SENSOR GPU ONLY" : "SENSOR BRIDGE OFF",
-      sources.fps_active ? "FPS PRIMARY LIVE" : sources.rtss ? "FPS PRIMARY IDLE" : `PANEL ${primary.hz || "--"}HZ`,
-      net.online ? `NET ${fmt(net.ping_ms, 0)}ms` : "NET OFFLINE",
+      sources.fps_active ? "FPS LIVE" : sources.rtss ? "FPS IDLE" : `PANEL ${primary.hz || "--"}HZ`,
+      net.online === null ? "NET LOCAL" : net.online ? `NET ${fmt(net.ping_ms, 0)}ms` : "NET OFFLINE",
       primary.hz ? `PANEL ${primary.width}×${primary.height}@${primary.hz}Hz` : "PANEL --",
       frame.audio && frame.audio.ok ? "AUDIO LOOPBACK ON" : "AUDIO OFF",
-      weather.ok ? (weather.stale ? "WEATHER CACHED" : "WEATHER LIVE") : "WEATHER OFFLINE",
+      weather.disabled ? "WEATHER OFF" : weather.ok ? (weather.stale ? "WEATHER CACHED" : "WEATHER LIVE") : "WEATHER OFFLINE",
     ];
     $("footer-ticker").textContent = bits.join("  //  ");
   }
@@ -778,7 +797,7 @@
     drawHistory($("gpu-chart"), hist.gpu, { emptyText: "AWAITING DATA" });
     drawHistory($("fps-chart"), hist.fps, {
       dark: true,
-      max: Math.max(60, Math.max(0, ...hist.fps) * 1.15),
+      max: 240,
       emptyText: "STANDBY / NO 3D APP",
     });
   }
@@ -787,7 +806,7 @@
     if (window.__hudSource) {
       try { window.__hudSource.close(); } catch (e) { /* ignore */ }
     }
-    const source = new EventSource("/stream");
+    const source = new EventSource("/stream?compact=1");
     window.__hudSource = source;
     source.onopen = () => {
       setLink("online");
@@ -806,7 +825,7 @@
       if (frame.system) applySystem(frame.system);
       if (frame.weather) applyWeather(frame.weather);
       if (frame.audio) applyAudio(frame.audio);
-      updateTicker(frame);
+      if (frame.system) updateTicker(frame);
     };
     source.onerror = () => {
       setLink("reconnect");
@@ -1362,7 +1381,7 @@
     {
       selector: "#cpu-panel",
       title: "中央处理器",
-      body: "显示处理器占用、温度、频率和最近负载曲线。",
+      body: "显示处理器占用、温度、功率和频率。硬件未提供的读数显示为 --。",
     },
     {
       selector: "#gpu-panel",
@@ -1382,7 +1401,7 @@
     {
       selector: "#fps-panel",
       title: "帧率与刷新率",
-      body: "有三维程序时显示帧率，没有时显示刷新率；右上角可选择显示器。",
+      body: "有可用的游戏帧率数据时显示 FPS。其他时间显示屏幕刷新率。",
     },
     {
       selector: ".fps-screen-pick",
@@ -1397,7 +1416,7 @@
     {
       selector: ".runtime-panel",
       title: "运行状态",
-      body: "显示运行时长和启动时间。",
+      body: "显示运行时长和启动时间。有电池放电读数时显示整机功耗。",
     },
     {
       selector: ".audio-panel",
@@ -1580,7 +1599,7 @@
       drawHistory($("cpu-chart"), hist.cpu, {});
       drawHistory($("gpu-chart"), hist.gpu, {});
       drawHistory($("fps-chart"), hist.fps, {
-        dark: true, max: Math.max(60, Math.max(0, ...hist.fps) * 1.15),
+        dark: true, max: 240,
         emptyText: "STANDBY / NO 3D APP",
       });
       if (lastAudio) drawAudio(lastAudio);

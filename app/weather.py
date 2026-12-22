@@ -114,23 +114,26 @@ class Weather:
         self._last_ok = 0.0
         self._last_try = 0.0
         self._located = False
+        self._located_at = 0.0
         self._data = {
             "ok": False, "stale": True, "city": cfg.get("city", ""),
             "text": "同步中", "icon": "overcast", "temp": None,
             "error": None, "updated": None, "days": [],
         }
-        self._load_cache()
+        if self.cfg.get("enabled", True):
+            self._load_cache()
+        else:
+            self._data.update(disabled=True, text="气象已关闭")
 
     def _locate(self) -> None:
         """Resolve an approximate location from the public IP once.
 
-        Used by the public build so a fresh install does not show a
-        hard-coded Beijing location.  The result is cached locally.
+        Cache the result locally to avoid repeat lookups on short restarts.
         """
         cache_path = self.work_dir / "location.json"
         try:
             cached = json.loads(cache_path.read_text(encoding="utf-8"))
-            if cached.get("latitude") is not None and cached.get("longitude") is not None:
+            if (time.time() - cache_path.stat().st_mtime < 86400 and cached.get("latitude") is not None and cached.get("longitude") is not None):
                 self._apply_location(cached)
                 return
         except Exception:
@@ -142,7 +145,7 @@ class Weather:
         )
         for url, kind in endpoints:
             try:
-                request = urllib.request.Request(url, headers={"User-Agent": "EndfieldHUD/1.0 (+local)"})
+                request = urllib.request.Request(url, headers={"User-Agent": "EndfieldHUD/2.0 (+local)"})
                 with urllib.request.urlopen(request, timeout=8) as response:
                     raw = json.loads(response.read().decode("utf-8"))
                 if kind == "ipwho" and not raw.get("success", False):
@@ -163,7 +166,7 @@ class Weather:
                     "region": region,
                     "latitude": float(lat),
                     "longitude": float(lon),
-                    "timezone": tz or self.cfg.get("timezone", "Asia/Shanghai"),
+                    "timezone": tz or self.cfg.get("timezone", "auto"),
                 }
                 self._apply_location(data)
                 try:
@@ -190,12 +193,16 @@ class Weather:
             self.cfg["timezone"] = str(data["timezone"])
         self._data["city"] = label
         self._located = True
+        self._located_at = time.time()
 
     def _load_cache(self) -> None:
         try:
             if self.cache_path.exists():
                 cached = json.loads(self.cache_path.read_text(encoding="utf-8"))
-                if cached.get("temp") is not None:
+                if (cached.get("temp") is not None and cached.get("wind_unit") == "ms"
+                        and isinstance(cached.get("updated"), (float, int))
+                        and isinstance(cached.get("days"), list)
+                        and all(isinstance(d, dict) for d in cached["days"])):
                     cached["stale"] = True
                     cached["ok"] = True
                     with self._lock:
@@ -205,6 +212,8 @@ class Weather:
             pass
 
     def start(self) -> None:
+        if not self.cfg.get("enabled", True):
+            return
         if self._thread and self._thread.is_alive():
             return
         self._thread = threading.Thread(target=self._run, name="weather", daemon=True)
@@ -233,7 +242,7 @@ class Weather:
         self._last_try = time.time()
 
     def refresh(self) -> bool:
-        if self.cfg.get("auto_location") and not self._located:
+        if self.cfg.get("auto_location") and (not self._located or time.time() - self._located_at >= 86400):
             self._locate()
         lat = self.cfg.get("latitude")
         lon = self.cfg.get("longitude")
@@ -244,11 +253,12 @@ class Weather:
             "longitude": lon,
             "current": "temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m",
             "daily": "temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset,wind_speed_10m_max,precipitation_sum",
-            "timezone": self.cfg.get("timezone", "Asia/Shanghai"),
+            "timezone": self.cfg.get("timezone", "auto"),
             "forecast_days": 6,
+            "wind_speed_unit": "ms",
         }
         url = "https://api.open-meteo.com/v1/forecast?" + urllib.parse.urlencode(params)
-        request = urllib.request.Request(url, headers={"User-Agent": "EndfieldHUD/1.0 (+local)"})
+        request = urllib.request.Request(url, headers={"User-Agent": "EndfieldHUD/2.0 (+local)"})
         with urllib.request.urlopen(request, timeout=20) as response:
             payload = json.loads(response.read().decode("utf-8"))
 
@@ -260,10 +270,10 @@ class Weather:
                 "latitude": lat,
                 "longitude": lon,
                 "current": "us_aqi,pm2_5,pm10",
-                "timezone": self.cfg.get("timezone", "Asia/Shanghai"),
+                "timezone": self.cfg.get("timezone", "auto"),
             }
             aqi_url = "https://air-quality-api.open-meteo.com/v1/air-quality?" + urllib.parse.urlencode(aqi_params)
-            aqi_request = urllib.request.Request(aqi_url, headers={"User-Agent": "EndfieldHUD/1.0 (+local)"})
+            aqi_request = urllib.request.Request(aqi_url, headers={"User-Agent": "EndfieldHUD/2.0 (+local)"})
             with urllib.request.urlopen(aqi_request, timeout=12) as response:
                 aqi_payload = json.loads(response.read().decode("utf-8")).get("current") or {}
             aqi = aqi_payload.get("us_aqi")
@@ -297,6 +307,7 @@ class Weather:
             "feels": current["apparent_temperature"],
             "humidity": current["relative_humidity_2m"],
             "wind": current["wind_speed_10m"],
+            "wind_unit": "ms",
             "code": code,
             "text": weather_text(code),
             "icon": weather_icon(code),

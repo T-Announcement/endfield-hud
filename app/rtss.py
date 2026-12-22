@@ -1,6 +1,6 @@
 """Reader for RTSS v2 shared memory: per-application real-time framerate.
 
-Only applications with a visible window on the primary display are eligible, so
+Only applications with a visible window on the selected display are eligible, so
 the full-screen HUD on the secondary display can never be mistaken for the game.
 """
 from __future__ import annotations
@@ -44,7 +44,7 @@ class Rtss:
         handle = _k32.OpenFileMappingW(FILE_MAP_READ, False, MAPPING_NAME)
         if not handle:
             return {"ok": False, "reason": "RTSS shared memory not found"}
-        base = _k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 0)
+        base = _k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 80)
         if not base:
             _k32.CloseHandle(handle)
             return {"ok": False, "reason": "MapViewOfFile failed"}
@@ -55,19 +55,29 @@ class Rtss:
             last_fg = header[16]
             if signature != RTSS_SIGNATURE:
                 return {"ok": False, "reason": f"bad RTSS signature 0x{signature:08X}"}
-            if not (200 <= app_entry_size <= 2_000_000 and 0 <= app_arr_size <= 256):
+            if not (284 <= app_entry_size <= 2_000_000 and 0 <= app_arr_size <= 256 and 80 <= app_arr_offset <= 64*1024*1024):
                 return {"ok": False, "reason": "unexpected RTSS layout"}
 
-            apps = ctypes.string_at(base + app_arr_offset, app_entry_size * app_arr_size)
+            # Let Windows validate the declared length. Read just the prefix
+            # of each live entry, not a new 3 MiB bytes object every second.
+            _k32.UnmapViewOfFile(base)
+            span = app_arr_offset + app_entry_size * app_arr_size
+            base = _k32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, span)
+            if not base:
+                return {"ok": False, "reason": "RTSS table unavailable"}
+            apps = base + app_arr_offset
             tick = _k32.GetTickCount64() & 0xFFFFFFFF
             candidates = []
             for i in range(app_arr_size):
-                off = i * app_entry_size
-                pid = struct.unpack_from("<I", apps, off)[0]
-                if pid == 0:
+                address = apps + i * app_entry_size
+                if not ctypes.c_uint32.from_address(address).value:
                     continue
-                name = decode_windows_text(apps[off + 4:off + 4 + MAX_PATH])
-                flags, t0, t1, frames, frame_time = struct.unpack_from("<5I", apps, off + 264)
+                prefix = ctypes.string_at(address, 284)
+                pid = struct.unpack_from("<I", prefix)[0]
+                if not pid:
+                    continue
+                name = decode_windows_text(prefix[4:4 + MAX_PATH])
+                flags, t0, t1, frames, frame_time = struct.unpack_from("<5I", prefix, 264)
                 if t1 == 0 or frames == 0:
                     continue
                 age = (tick - t1) & 0xFFFFFFFF
@@ -110,7 +120,7 @@ class Rtss:
                 self._last_at = time.monotonic()
                 return result
 
-            reason = "no 3D application on the primary display" if primary_mode else "no active 3D application"
+            reason = "no 3D application on the selected display" if primary_mode else "no active 3D application"
             if self._last and (time.monotonic() - self._last_at) < 10.0:
                 if primary_pids is None or self._last.get("pid") in primary_pids:
                     held = dict(self._last)
@@ -119,7 +129,8 @@ class Rtss:
                     return held
             return {"ok": False, "reason": reason, "primary": primary_mode}
         finally:
-            _k32.UnmapViewOfFile(base)
+            if base:
+                _k32.UnmapViewOfFile(base)
             _k32.CloseHandle(handle)
 
     @staticmethod

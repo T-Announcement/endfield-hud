@@ -1459,3 +1459,10 @@ body.idle { cursor: none; }
   .fps-screen-pick label { display: none; }
   .fps-screen-select { max-width: 98px; min-width: 72px; }
 }
+
+/* Keep each reported logical CPU visible, even on high-thread-count hosts. */
+#cpu-cores .core-bar { min-width: 0; }
+#cpu-cores:has(> :nth-child(65)) { gap: 1px; }
+#cpu-cores:has(> :nth-child(129)) { gap: 0; }
+.disk-grid { overflow-y: auto; scrollbar-width: thin; min-height: 0; }
+.disk-block { min-height: 0; overflow-y: auto; scrollbar-width: thin; }

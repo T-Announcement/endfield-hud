@@ -8,13 +8,15 @@ import shutil
 import subprocess
 import time
 import winreg
-from pathlib import Path
 
 import psutil
 
-from .config import CONFIG_PATH
+from .config import CONFIG_PATH, WORK_DIR
 from .audio import AudioAnalyzer
 from .mahm import Mahm
+from .native_metrics import Native
+from .wddm import WindowsGPU
+from .deps import mapping_exists, RTSS_MAPPING
 from .network import NetworkMonitor
 from .rtss import Rtss
 from .sensors import SensorBridge
@@ -47,27 +49,13 @@ class NvidiaSmi:
     def available(self) -> bool:
         return bool(self.exe)
 
-    def static_info(self) -> tuple[str | None, int | None]:
-        if not self.exe:
-            return None, None
-        try:
-            out = subprocess.check_output(
-                [self.exe, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
-                timeout=3, creationflags=CREATE_NO_WINDOW,
-            ).decode("utf-8", "replace").splitlines()
-            if out:
-                parts = [p.strip() for p in out[0].split(",")]
-                return parts[0], int(float(parts[1])) if len(parts) > 1 else None
-        except Exception:
-            pass
-        return None, None
-
     def read(self) -> dict | None:
         if not self.exe:
             return None
         now = time.time()
-        if self.cache is not None and now - self.last < 1.2:
+        if now - self.last < (1.2 if self.cache is not None else 45):
             return self.cache
+        self.last, self.cache = now, None
         try:
             out = subprocess.check_output(
                 [self.exe, "--query-gpu=" + self.FIELDS, "--format=csv,noheader,nounits"],
@@ -105,32 +93,26 @@ class Collector:
     def __init__(self, cfg: dict, start_audio: bool = True):
         self.cfg = cfg
         self.mahm = Mahm()
-        self.rtss = Rtss(cfg.get("fps_ignore", []))
+        self.rtss = Rtss([*cfg.get("fps_ignore", []), "msedgewebview2.exe"])
         self.sensors = SensorBridge()
         self.nvidia = NvidiaSmi()
-        self.nv_name, self.nv_total = self.nvidia.static_info()
+        self.windows_gpu = None
+        self.native = Native()
+        initial = self.native.gpu()
+        self.nv_name, self.nv_total = (initial["name"], initial["vram_total_mb"]) if initial else (None, None)
         self.cpu_name = _cpu_name()
         self.started = time.time()
-        ab_cfg = cfg.get("afterburner", {})
-        self.rtss_exe = Path(ab_cfg.get("rtss_dir") or "") / "RTSS.exe"
-        self.fps_ignore = {str(x).lower() for x in cfg.get("fps_ignore", [])}
-        self.auto_start_rtss = bool(cfg.get("fps", {}).get("auto_start_rtss", True))
         self.fps_screen = (cfg.get("fps") or {}).get("screen", "primary")
-        self._last_rtss_try = 0.0
-        self._rtss_checked = 0.0
-        self._rtss_cache = False
         self._disks_at = 0.0
         self._disks_cache: list[dict] = []
         self._proc_count_at = 0.0
         self._proc_count = 0
-        if self.auto_start_rtss and not self._rtss_running():
-            self._start_rtss()
-        self.weather = Weather(cfg.get("weather", {}), Path(__file__).resolve().parent.parent / "work")
+        self.weather = Weather(cfg.get("weather", {}), WORK_DIR)
         self.weather.start()
         self.audio = AudioAnalyzer(cfg)
         if start_audio:
             self.audio.start()
-        self.network = NetworkMonitor()
+        self.network = NetworkMonitor(cfg.get("network", {}).get("latency_probe", True))
         self.network.start()
         psutil.cpu_percent(percpu=True)  # prime the counters
 
@@ -138,6 +120,9 @@ class Collector:
         self.weather.stop()
         self.audio.stop()
         self.network.stop()
+        self.native.close()
+        if self.windows_gpu is not None:
+            self.windows_gpu.close()
 
     def collect(self) -> dict:
         cores = [round(v, 1) for v in psutil.cpu_percent(percpu=True)]
@@ -159,14 +144,34 @@ class Collector:
 
         mahm = self.mahm.read()
         sensor = self.sensors.read()
-        gpu = self._gpu_from_sensor(sensor)
-        if gpu is None:
-            gpu = self._gpu_from_nvidia()
-        if not gpu.get("ok"):
+        sensor_gpu = self._gpu_from_sensor(sensor)
+        nvidia_gpu = self._gpu_from_nvidia()
+        # Prefer direct NVML reads (nvidia-smi on unsupported drivers), then
+        # fill any missing thermal/fan fields from the sensor bridge.
+        if nvidia_gpu is not None and nvidia_gpu.get("ok"):
+            gpu = nvidia_gpu
+            if sensor_gpu and gpu.get("name") == sensor_gpu.get("name"):
+                for key in ("temp", "hotspot", "fan"):
+                    if gpu.get(key) is None and sensor_gpu.get(key) is not None:
+                        gpu[key] = sensor_gpu[key]
+        else:
+            gpu = sensor_gpu or nvidia_gpu
+        if not gpu or not gpu.get("ok"):
             fallback = self._gpu_from_mahm(mahm) if mahm["ok"] else None
             if fallback is not None:
                 gpu = fallback
 
+        if (not gpu or not gpu.get("ok") or gpu.get("usage") is None
+                or gpu.get("vram_total_mb") is None):
+            if self.windows_gpu is None:
+                self.windows_gpu = WindowsGPU()
+            generic = self.windows_gpu.read()
+            if generic and (not gpu or not gpu.get("ok")):
+                gpu = generic
+            elif generic and generic["name"].casefold() == gpu["name"].casefold():
+                for key in ("usage", "vram_used_mb", "vram_total_mb"):
+                    if gpu.get(key) is None:
+                        gpu[key] = generic[key]
         cpu = {
             "name": self.cpu_name,
             "logical": psutil.cpu_count(logical=True) or len(cores),
@@ -209,6 +214,10 @@ class Collector:
             # leaving the package temperature blank.
             cpu["temp"] = cpu["temp_max"]
             cpu_temp_source = "sensor"
+        watts = self.native.watts()
+        if watts is not None:
+            cpu["power"] = watts
+            cpu["power_source"] = "windows-rapl"
         if cpu["power"] is None and mahm["ok"]:
             cpu["power"] = self._value(mahm["entries"], name="CPU power", src_id=0x100)
         if cpu["clock"] is None and mahm["ok"]:
@@ -226,17 +235,8 @@ class Collector:
         monitors = wininfo.list_monitors()
         selected_index = wininfo.screen_index(self.fps_screen)
         selected_info = wininfo.screen_info(selected_index)
-        selected_pids = wininfo.pids_on_monitor(selected_index)
-        rtss_running = self._rtss_running()
-        if not rtss_running and self.auto_start_rtss:
-            self._ensure_rtss(selected_pids)
-            rtss_running = self._rtss_running()
-        if not rtss_running and self.auto_start_rtss and time.time() - self._last_rtss_try > 30:
-            # Keep the FPS provider alive between games; starting it after the
-            # game has already hooked can leave the panel on REFRESH RATE.
-            self._last_rtss_try = time.time()
-            self._start_rtss()
-            rtss_running = self._rtss_running()
+        rtss_running = mapping_exists(RTSS_MAPPING)
+        selected_pids = wininfo.pids_on_monitor(selected_index) if rtss_running or mahm["ok"] else set()
         if rtss_running:
             fps = self.rtss.read(selected_pids)
         else:
@@ -258,18 +258,6 @@ class Collector:
             # Only a real battery discharge reading is a measured system load.
             total_power = round(float(battery_power), 1)
             total_power_source = "battery"
-        elif (
-            cpu.get("power") is not None
-            and gpu and gpu.get("power") is not None
-            and bool((self.cfg.get("power") or {}).get("total_estimate", False))
-        ):
-            # Local/full build only: a clearly-labelled system estimate.
-            # Public builds leave this disabled and show no total.
-            cpu_gpu = float(cpu["power"]) + float(gpu["power"])
-            ram_gb = float(ram.get("total_mb") or 0) / 1024.0
-            platform_w = 12.0 + ram_gb * 0.35 + 8.0
-            total_power = round(cpu_gpu + platform_w, 1)
-            total_power_source = "estimate"
 
         now = time.time()
         if now - self._proc_count_at > 5:
@@ -329,7 +317,7 @@ class Collector:
                 continue
             opts = (part.opts or "").lower()
             fstype = (part.fstype or "").lower()
-            if "cdrom" in opts or fstype in ("", "cdrom"):
+            if "cdrom" in opts or "remote" in opts or fstype in ("", "cdrom"):
                 continue
             try:
                 usage = psutil.disk_usage(mount)
@@ -357,7 +345,7 @@ class Collector:
         index = wininfo.screen_index(value)
         self.fps_screen = index
         try:
-            data = json.loads(CONFIG_PATH.read_text(encoding="utf-8")) if CONFIG_PATH.exists() else {}
+            data = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig")) if CONFIG_PATH.exists() else {}
             data.setdefault("fps", {})["screen"] = index
             CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
             tmp = CONFIG_PATH.with_suffix(".tmp")
@@ -366,55 +354,6 @@ class Collector:
         except Exception:
             pass
         return index
-
-    def _rtss_running(self) -> bool:
-        now = time.time()
-        if now - self._rtss_checked < 2.0:
-            return self._rtss_cache
-        self._rtss_checked = now
-        self._rtss_cache = False
-        try:
-            for proc in psutil.process_iter(["name"]):
-                if (proc.info.get("name") or "").lower() == "rtss.exe":
-                    self._rtss_cache = True
-                    break
-        except Exception:
-            pass
-        return self._rtss_cache
-
-    def _ensure_rtss(self, selected_pids: set[int]) -> None:
-        now = time.time()
-        if now - self._last_rtss_try < 10 or not self.rtss_exe.exists():
-            return
-        candidates = set(self.fps_ignore) | {
-            "python.exe", "pythonw.exe", "deepseek harness.exe",
-            "wechat.exe", "weixin.exe", "textinputhost.exe",
-        }
-        has_primary_app = False
-        for pid in selected_pids:
-            try:
-                name = (psutil.Process(pid).name() or "").lower()
-            except Exception:
-                continue
-            if name and name not in candidates:
-                has_primary_app = True
-                break
-        if not has_primary_app:
-            return
-        self._last_rtss_try = now
-        self._start_rtss()
-
-    def _start_rtss(self) -> None:
-        if not self.rtss_exe.exists():
-            return
-        try:
-            startup = subprocess.STARTUPINFO()
-            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
-            startup.wShowWindow = 6
-            subprocess.Popen([str(self.rtss_exe)], cwd=str(self.rtss_exe.parent),
-                             startupinfo=startup, close_fds=True)
-        except Exception:
-            pass
 
     @staticmethod
     def _gpu_from_sensor(sensor: dict) -> dict | None:
@@ -436,7 +375,7 @@ class Collector:
 
         return {
             "ok": True,
-            "name": info.get("name") or "NVIDIA GPU",
+            "name": info.get("name") or "GPU",
             "driver": None,
             "usage": rounded(info.get("usage")),
             "temp": rounded(info.get("temp")),
@@ -463,7 +402,7 @@ class Collector:
         if any(e["name"].startswith(prefix + " ") for e in entries):
             return prefix
         for entry in entries:
-            if entry["name"].endswith(" usage") and not entry["name"].startswith("CPU"):
+            if entry["name"].endswith(" usage") and entry["name"].startswith("GPU") and "memory" not in entry["name"]:
                 return entry["name"][:-len(" usage")]
         return prefix
 
@@ -473,25 +412,16 @@ class Collector:
         memory = Mahm.find(entries, name=f"{prefix} memory usage")
         if memory is None:
             return None
-        total = int(memory["max"] or 0)
-        if total <= 0:
-            total = int(self.nv_total or 0)
-        if total <= 0:
-            total = 8192
-        device = self.nv_name
-        driver = None
-        match = str(self.cfg.get("afterburner", {}).get("gpu_match") or "NVIDIA").upper()
-        for gpu in mahm["gpus"]:
-            if match in (gpu.get("device") or "").upper():
-                device = gpu["device"]
-                driver = gpu.get("driver") or None
-                break
-        else:
-            if mahm["gpus"]:
-                device = mahm["gpus"][0].get("device") or device
-                driver = mahm["gpus"][0].get("driver") or None
-        if not device:
-            device = "GPU"
+        # Follow the memory entry's adapter rather than assuming GPU1 is NVIDIA.
+        devices = mahm["gpus"]
+        index = memory.get("gpu")
+        if not isinstance(index, int) or not 0 <= index < len(devices):
+            index = 0
+        card = devices[index] if devices else {}
+        # Do not use the monitoring graph's upper scale as VRAM capacity.
+        total = round((card.get("mem_kb") or 0) / 1024) or self.nv_total or None
+        device = card.get("device") or self.nv_name or "GPU"
+        driver = card.get("driver") or None
         fan = self._value(entries, name=f"{prefix} fan speed", src_id=0x10)
         return {
             "ok": True,
@@ -499,7 +429,7 @@ class Collector:
             "driver": driver,
             "usage": self._value(entries, name=f"{prefix} usage", src_id=0x30),
             "temp": self._value(entries, name=f"{prefix} temperature", src_id=0x00),
-            "vram_used_mb": round(memory["value"] or 0, 0),
+            "vram_used_mb": round(memory["value"], 0) if memory["value"] is not None else None,
             "vram_total_mb": total,
             "power": self._value(entries, name=f"{prefix} power", src_id=0x61),
             "clock": self._value(entries, name=f"{prefix} core clock", src_id=0x20),
@@ -509,7 +439,7 @@ class Collector:
         }
 
     def _gpu_from_nvidia(self) -> dict | None:
-        info = self.nvidia.read()
+        info = self.native.gpu() or self.nvidia.read()
         if not info:
             return {
                 "ok": False, "name": self.nv_name or "GPU", "driver": None, "usage": None, "temp": None,
@@ -519,7 +449,7 @@ class Collector:
         info = dict(info)
         info["ok"] = True
         info["driver"] = None
-        info["source"] = "nvidia-smi"
+        info.setdefault("source", "nvidia-smi")
         return info
 
 

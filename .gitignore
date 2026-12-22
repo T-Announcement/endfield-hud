@@ -13,3 +13,4 @@ signing/
 *.log
 .env
 *.zip
+!EndfieldHUD.spec

@@ -2,275 +2,85 @@
 
 # ENDFIELD // SYSTEM MONITOR
 
-**把一块副屏，变成终末地工业终端的监控界面。**
+**把时间、天气、日程和电脑状态放到一块屏幕上。**
 
-黄 / 白 / 黑的轻工业科幻视觉 · 常驻副屏 · 本地运行 · 一键安装
+Windows 10 / 11 x64　·　横屏与竖屏　·　单屏与多屏
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-black?style=flat-square)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-101010?style=flat-square)](#快速开始)
-[![Download](https://img.shields.io/badge/download-Setup%201.2.8-F2B400?style=flat-square)](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.8/EndfieldHUD-Setup-1.2.8.exe)
-[![Local only](https://img.shields.io/badge/network-local%20only-2F7D5A?style=flat-square)](#隐私)
+[**下载安装版 2.0.0**](https://github.com/T-Announcement/endfield-hud/releases/download/v2.0.0/EndfieldHUD-Setup-2.0.0.exe)　/　[**下载便携版 ZIP**](https://github.com/T-Announcement/endfield-hud/releases/download/v2.0.0/EndfieldHUD-2.0.0-win-x64.zip)　/　[更新记录](https://github.com/T-Announcement/endfield-hud/releases/latest)　/　[问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
 
-[⬇ 下载安装版](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.8/EndfieldHUD-Setup-1.2.8.exe) · [源码](https://github.com/T-Announcement/endfield-hud) · [问题反馈](https://github.com/T-Announcement/endfield-hud/issues)
+![ENDFIELD HUD 2.0 横屏预览，左侧是时间、天气与运行时间，中间为 CPU 和 GPU 曲线，右侧为温度、存储与刷新率](docs/preview.png)
 
 </div>
 
----
+画面使用 2.0 的实际界面和演示数据。点击 [竖屏预览](docs/portrait.png) 或 [日程预览](docs/agenda.png) 查看其他布局。温度、功耗和游戏帧率的可用性取决于设备和数据源。
 
-## 下载
+## 第一次使用
 
-### 安装版
+| 选择 | 下载后怎么做 |
+| --- | --- |
+| [安装版 EXE](https://github.com/T-Announcement/endfield-hud/releases/download/v2.0.0/EndfieldHUD-Setup-2.0.0.exe) | 双击安装，完成后启动。按当前用户安装，可从开始菜单再次打开 |
+| [便携版 ZIP](https://github.com/T-Announcement/endfield-hud/releases/download/v2.0.0/EndfieldHUD-2.0.0-win-x64.zip) | 完整解压，再运行 `EndfieldHUD.exe`。请保留同目录的 `_internal` 文件夹 |
+| [SHA256SUMS.txt](https://github.com/T-Announcement/endfield-hud/releases/download/v2.0.0/SHA256SUMS.txt) | 在 PowerShell 中对下载文件运行 `Get-FileHash .\EndfieldHUD-Setup-2.0.0.exe`，按文件名核对 SHA-256 |
 
-[**⬇ EndfieldHUD-Setup-1.2.8.exe**](https://github.com/T-Announcement/endfield-hud/releases/download/v1.2.8/EndfieldHUD-Setup-1.2.8.exe)
+无需单独安装 Python、.NET、Chrome 或硬件监控软件。界面优先使用 Windows 的 WebView2。首次启动发现缺失时，会询问是否运行[微软安装引导程序](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)联网安装。拒绝或无法启动 WebView2 时会尝试已安装的 Edge、Chrome。离线电脑请提前准备其中一种运行环境。
 
-- 双击安装，一次 UAC
-- 自动安装 HUD 和传感器服务
-- 自动创建桌面/开始菜单快捷方式
-- 会自动启动 HUD
-- **只需要下载这一个文件**
+公开版本没有受信任的发布者签名，Windows 可能提示未知发布者。请从此仓库的 [Releases](https://github.com/T-Announcement/endfield-hud/releases) 下载并校验文件。GitHub 的绿色 Code 按钮下载的是源码。
 
-> 安装版会完成完整配置，包括传感器服务、快捷方式和写入路径。不需要额外下载其他文件。
+**从 1.x 升级**　先退出旧版并备份 `data`，尤其是 `agenda.json`。使用过旧安装版的用户建议先通过 Windows「已安装的应用」卸载旧版，清理它创建的传感器任务，再安装 2.0。便携版请解压到新目录。首次运行后退出，按需迁移日程。2.0 不会主动删除旧版任务或个人数据。
 
----
+## 怎么看面板
 
-![ENDFIELD HUD 横屏预览](docs/preview.png)
+- **屏幕**　多屏时优先选择面积最大的副屏，单屏时使用主屏。接入或拔出显示器后会重新选择。右上角 `?` 打开教程，`EXIT` 退出。帧率卡片的下拉菜单只切换监测对象。
+- **天气和日程**　点击 `AGENDA` 切到日历，选日期后点击「添加」。`WEATHER` 切回天气，可调整自动切换间隔。提醒需要 HUD 保持运行。
+- **负载与存储**　CPU 线程条根据逻辑处理器数量生成，曲线保留最近 90 秒。GPU 优先读取 NVIDIA 驱动，其他适配器可使用 Windows 的 DXGI 和性能计数器。显存只统计可获取的专用显存。
+- **声音和网络**　频谱分析默认播放设备的输出。网络卡显示上下行速度、延迟和可用的无线网络信息。系统权限可能限制无线网络名称的读取。
 
-> 这不是一块传统仪表盘。它更像一台被遗落在工业区控制室里的终端：硬质边框、纸张质感、扫描线、等宽编号、黄色警示条，以及永远在滚动的系统标语。
+| 如果看到 | 含义 |
+| --- | --- |
+| CPU 温度或部分功率为 `--` | 驱动或硬件未提供该数据。若已有兼容的 MSI Afterburner 或旧传感器桥在运行，可读取其可用指标。2.0 不会安装、启动它们或加载监测驱动 |
+| 系统功耗为 `--` | 仅显示可取得的电池放电读数，标为 `BATT`。台式机或接电时通常没有此项 |
+| 显示 `Hz` | 当前展示屏幕刷新率。RTSS 或兼容的帧率数据源提供读数后才会显示游戏 `FPS` |
+| 天气位置不准 | IP 定位会受代理和网络出口影响。可以手动配置经纬度。断网时显示已有缓存或缺省状态 |
 
-> **非官方粉丝项目。** 本项目与 Hypergryph / GRYPHLINE 无隶属关系，也没有获得官方背书。视觉语言是向《明日方舟：终末地》的工业科幻风格致意；相关商标与素材的权利归其各自所有者所有。
+## 本地配置与隐私
 
----
+首次运行在程序旁生成 `data/config.json`。若目录不可写，改用 `%LOCALAPPDATA%\EndfieldHUD\data`。退出后修改配置，重启生效。完整默认值见 [config-public.json](config-public.json)。
 
-## 它是什么
+默认通过 IP 估算城市，向 Open-Meteo 查询天气和空气质量，并通过 TCP 连接测试网络延迟。日程和音频分析留在本机。要在首次启动前关闭天气与延迟请求，可先在程序目录创建 `data/config.json` 并写入以下内容。
 
-一个为 **Windows 副屏** 设计的本地系统监控 HUD。
-
-它不占用主屏，不弹通知，不依赖云账号；启动后以无边框全屏窗口常驻副屏，实时显示：
-
-- 时间、日期、日出日落
-- 天气、空气质量、未来几天预报
-- 日历、日程、重要性与提醒
-- CPU / GPU 负载、温度、频率
-- 内存、显存、硬盘分区
-- 游戏帧率 / 显示器刷新率
-- 系统音频频谱、网络状态
-- 运行时长
-
-窗口会自动适配横屏与竖屏。
-
----
-
-## 终末地工业风
-
-界面的视觉语言围绕三个关键词：**黄、白、黑**。
-
-- **黄色**是危险、注意力和工业警示；也是界面的唯一高亮色。
-- **白色**是纸张、标签和旧式控制面板；不是纯白，而是带一点灰的暖白。
-- **黑色**是机箱、阴影和信息密度；让数据像刻在金属上。
-- **硬边框 + 切角**：没有圆润的卡片，只有控制台模块。
-- **扫描线 / 网格 / 纸张噪点**：不是纯色背景，而是有磨损感的表面。
-- **等宽编号与全大写标签**：像设备编号、工单和状态码，而不是普通 App 标题。
-- **数据优先**：数字、条形、曲线先出现，装饰只负责建立秩序感。
-
----
-
-## 功能一览
-
-| 模块 | 说明 |
-|---|---|
-| **当地时间** | 时:分 + 秒、日期、星期、年内天数、周数、日出日落；跟随系统时区 |
-| **天气 / 日程** | 温度、体感、湿度、风速、空气质量、预报；日历、日程、提醒 |
-| **天气与日程轮换** | 右上角手动切换；自动轮换可选 1 / 3 / 5 / 10 / 15 / 30 分钟 |
-| **日程日历** | 月历、翻月、点击日期查看；红 = 重要，黄 = 一般；完成 / 待完成 / 未完成状态 |
-| **日程提醒** | 提前天/时/分、提醒次数、重复间隔；到点自动切到日程栏并提示 |
-| **中央处理器** | 占用、封装温度、峰值频率、90 秒曲线、每核心占用 |
-| **图形处理器** | 占用、核心温度、频率、90 秒曲线 |
-| **温度** | CPU / GPU 温度总览，接近阈值变色 |
-| **内存与存储** | RAM / VRAM / 各硬盘分区占用 |
-| **帧率 / 刷新率** | 有三维程序时显示 FPS，没有时显示刷新率；右上角选择显示器 |
-| **运行状态** | 运行时长、启动时间 |
-| **系统音频** | 实时频谱与输出电平 |
-| **网络** | 上下行速度、无线网络名称、信号质量与频段、延迟、链路速率、网络地址 |
-| **新手教程** | 首次启动逐栏高亮介绍；顶栏 `?` 可重看 |
-| **退出确认** | 默认每次确认；可勾选以后直接退出；按住 Shift 点击退出可恢复确认 |
-
----
-
-## 日程与提醒
-
-天气栏右上角可以在 **天气** 和 **日程** 之间切换。
-
-- 日程以月历展示，支持翻月和按日期查看。
-- 添加日程时可填写日期、开始/结束时间、标题、地点和内容。
-- 重要性用整块底色表示：**黄色一般**、**红色重要**。
-- 提醒可设置提前 **天 / 时 / 分**，以及提醒次数和重复间隔。
-- 提醒到点时，整个日程区域会按重要性变成黄色或红色并缓慢闪烁，同时响两声提示音。
-- 可以点 **已了解** 停止提醒，或点 **5 分钟后再次提醒** 延后一次。
-- 过了结束时间的日程会自动进入“未完成”；勾选完成后显示“已完成”。
-
-日程和配置保存在安装目录的 `data\` 下，可直接备份和迁移。
-
----
-
-## 快速开始
-
-### 环境
-
-- Windows 10 / 11，64 位
-- Chrome 或 Edge
-- 建议两块显示器；单屏也可以改配置把 HUD 放到主屏
-
-### 下载安装（推荐）
-
-从 GitHub Release 下载安装程序：
-
-```text
-EndfieldHUD-Setup-1.2.8.exe
+```json
+{
+  "weather": { "enabled": false },
+  "network": { "latency_probe": false }
+}
 ```
 
-双击运行，Windows UAC 弹窗选择“是”。安装程序会自动：
+需要手动定位时，在 `weather` 中将 `enabled` 设为 `true`、`auto_location` 设为 `false`，填写 `city`、`latitude`、`longitude`，`timezone` 可用 `"auto"`。需要在主屏上显示时，将 `display.mode` 改为 `"primary"`。默认 `panel_scale` 为 `"auto"`，不调整 Windows 全局缩放。
 
-1. 安装 HUD 到当前用户目录
-2. 安装并启动最高权限的传感器服务
-3. 创建桌面和开始菜单快捷方式
-4. 启动 ENDFIELD HUD
+[隐私和联网说明](PRIVACY.md)　·　[第三方组件和数据来源](THIRD-PARTY-NOTICES.md)　·　[签名说明](docs/SIGNPATH.md)
 
-安装完成后，CPU 温度和频率通常可以直接可用。
+## 兼容性与反馈
 
-首次启动会显示新手教程。
+目标平台为 Windows 10 / 11 x64。开发环境已验证 Intel 核显、NVIDIA 独显及 WebView2、Edge 两条显示路径。AMD 使用 Windows 通用采集路径，尚缺实机验证。暂未提供原生 ARM64、32 位、macOS 或 Linux 包。
 
-### 退出
+在 Windows WebView2 窗口中检查了 1280×720、1366×768、1680×1050、1920×1080、2560×1440 和 1080×1920 六种布局，覆盖主界面、日程、编辑、选屏、教程与退出框。各分辨率为窗口模拟，测试结果不代表所有显卡驱动或物理显示器组合。
 
-右上角 `EXIT`，默认会先确认；也可以使用：
+遇到问题请[提交 Issue](https://github.com/T-Announcement/endfield-hud/issues/new/choose)，注明 Windows 版本、显卡、分辨率、缩放和重现步骤。日志在 `data/work/app.log`，分享前请隐去用户名、位置、网络地址与日程内容。
 
-```text
-停止 HUD.bat
-```
+## 从源码构建
 
----
-
-## 传感器与硬件兼容性
-
-安装程序会自动注册并启动最高权限的本地传感器服务，不需要用户再单独运行 BAT。
-
-- 传感器桥使用 LibreHardwareMonitor，支持 Intel / AMD 处理器和 NVIDIA / AMD / Intel 显卡
-- 传感器任务以 **SYSTEM** 身份在开机时运行，不依赖安装时的用户账户
-- CPU 频率在传感器不可用时，会回退到 Windows 当前逻辑频率
-- CPU 封装温度在驱动不可用时，会尝试 ACPI 热区回退
-- CPU 封装温度依赖主板、驱动和 Windows 安全策略；极少数机型（尤其启用了内存完整性、核心隔离或厂商锁定传感器）仍可能读不到
-- 读不到时，HUD 会继续显示 CPU 占用、显卡数据和网络等信息，不会崩溃
-- 传感器桥是单个后台进程，约每秒采样一次；HUD 没有云端心跳、没有常驻更新器
-
----
-
-## 安全与签名现状
-
-当前是 **测试版**，`EndfieldHUD.exe` 使用本机测试证书签名：
-
-- 本机 `Get-AuthenticodeSignature` 为 `Valid`
-- 其他电脑默认不信任该测试证书
-- 因此朋友首次运行可能看到 SmartScreen 或“未知发布者”
-
-这是正常的 Windows 信任策略，不是 HUD 自己能关闭的。对外正式分发需要 **公共 OV/EV 代码签名证书**。项目正在申请 SignPath Foundation 的开源代码签名；审核状态以仓库为准。
-
-**BAT / VBS 无法 Authenticode 签名**，所以建议直接运行 `EndfieldHUD.exe`，不要以 BAT 作为主入口。
-
----
-
-## 隐私
-
-- 服务只监听 `127.0.0.1`
-- 没有账号、没有遥测、没有使用数据上传
-- 天气请求只把经纬度发送给 Open-Meteo
-- 首次启动会用 IP 近似定位一次，之后缓存本地；不登录、不上传账号数据
-- 传感器数据只在本机读取和显示
-
-详见 [PRIVACY.md](PRIVACY.md)。
-
----
-
-## 构建
-
-需要 Python 3.13+、.NET 10 SDK。
+Windows x64 需要 Python 3.14、MinGW-w64 的 `gcc`、Inno Setup 6 和 PowerShell 7。在仓库根目录执行以下命令。
 
 ```powershell
-python -m pip install numpy psutil soundcard pyinstaller
-python -m PyInstaller --noconfirm --clean --windowed --name EndfieldHUD `
-  --add-data "web;web" --add-data "config.json;." `
-  --add-data "THIRD-PARTY-NOTICES.md;." --hidden-import soundcard `
-  --exclude-module tkinter --exclude-module unittest launch.pyw
-
-dotnet publish tools/sensorbridge -c Release -r win-x64 --self-contained true `
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-  -o dist/sensorbridge
+python -m venv .buildvenv
+.\.buildvenv\Scripts\python.exe -m pip install -r requirements-build.txt
+.\.buildvenv\Scripts\python.exe tools\verify_all.py
+.\tools\build.ps1 -Python .\.buildvenv\Scripts\python.exe
+.\.buildvenv\Scripts\python.exe tools\check_package.py
 ```
 
-GitHub Actions 构建流程见 [`.github/workflows/build.yml`](.github/workflows/build.yml)。
+脚本会下载并核验 WebView2 SDK 和微软引导程序，在 `dist` 输出安装版、便携版与 SHA-256 文件。构建脚本会重建 `dist/EndfieldHUD`，请使用单独解压的副本运行。参见 [Windows 构建流程](.github/workflows/build.yml)。
 
----
+## 声明
 
-## 配置
-
-打包版编辑：
-
-```text
-data\config.json
-```
-
-源码版编辑根目录的 `config.json`。
-
-常用字段：
-
-| 字段 | 默认 | 说明 |
-|---|---|---|
-| `weather.city` | `北京 · 海淀` | 城市显示名 |
-| `weather.latitude/longitude` | `39.98 / 116.31` | 天气坐标 |
-| `weather.timezone` | `Asia/Shanghai` | 天气时区 |
-| `display.mode` | `secondary` | `secondary` / `primary` / 显示器索引 |
-| `display.fullscreen` | `true` | 无边框全屏 |
-| `fps.screen` | `0` | 帧率来源显示器 |
-| `audio.enabled` | `true` | 是否显示音频频谱 |
-
----
-
-## 技术栈
-
-- **前端**：原生 HTML / CSS / JavaScript，Canvas 绘图，无前端框架
-- **本地服务**：Python HTTP + Server-Sent Events
-- **传感器桥**：.NET 10，自包含单文件
-- **硬件读取**：Lenovo GameZone WMI、Intel RAPL、LibreHardwareMonitor、`nvidia-smi`
-- **显示器/窗口**：Win32 API
-- **天气**：Open-Meteo
-- **运行方式**：Chrome/Edge `--app` 无边框窗口 + 本地静态页面
-
----
-
-## 目录
-
-```text
-app/                 本地 HTTP、指标采集、天气、日程、网络
-web/                 HUD 页面、样式、Canvas 图表
-tools/sensorbridge/  .NET 传感器桥
-docs/                预览图与文档
-packaging/           便携版启动/停止脚本
-launch.pyw           启动器
-```
-
----
-
-## 许可与声明
-
-- 代码：**Apache-2.0**，见 [LICENSE](LICENSE)
-- 第三方组件：见 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)
-- 官方风格标识与素材：不覆盖在代码许可证内，详见 [NOTICE](NOTICE)
-
-> ENDFIELD HUD 是非官方粉丝项目，与 Hypergryph / GRYPHLINE 无隶属关系。  
-> “明日方舟：终末地”及相关商标、素材归其各自所有者所有。
-
----
-
-<div align="center">
-
-**BUILD THE SECOND SCREEN. // 让副屏开始工作。**
-
-</div>
+这是受《明日方舟：终末地》视觉风格启发的非官方粉丝项目，与 Hypergryph、GRYPHLINE 无隶属关系，未获得官方背书。源码使用 [Apache-2.0](LICENSE)。名称、标志、图标与相关美术素材的权利归各自权利人，详见 [NOTICE](NOTICE)。

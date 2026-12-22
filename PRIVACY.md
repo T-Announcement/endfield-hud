@@ -1,13 +1,19 @@
-# Local-only privacy notice
+# ENDFIELD HUD 2.0 隐私说明
 
-Endfield HUD is a local Windows application.
+## 保存在这台电脑上的数据
 
-- It does not create an account, collect telemetry, or upload usage data.
-- It listens only on `127.0.0.1` by default.
-- Weather and air-quality requests send the latitude/longitude configured in
-  `config.json` to Open-Meteo. No API key or personal identity is sent.
-- Sensor data is read locally and written to a local JSON file for the HUD.
-- The optional sensor task runs with highest privileges to read hardware
-  sensors; it does not transmit sensor data off the machine.
+- HUD 只在 127.0.0.1 监听。默认端口为 8765，遇到占用就改用系统分配的空闲端口。界面通过本机接口读取指标、保存日程和退出。接口限制了 Host 和 Origin，但没有账号或令牌认证，同一台电脑上的其他本地程序也可能访问。
+- 日程写入 data/agenda.json。配置保存在 data/config.json。data/work 下有天气缓存、近似位置、WebView2 独立用户目录和轮换日志。优先使用程序旁的 data 目录，无法写入时使用 %LOCALAPPDATA%\EndfieldHUD\data，最后备用目录为 %USERPROFILE%\EndfieldHUD\data。
+- 声音频谱来自 Windows 默认播放设备的回放音频，在内存中分析。HUD 不保存音频文件，不主动采集麦克风。将 audio.enabled 改为 false 可关闭此功能。
+- CPU、GPU、磁盘、网卡、本地 IP、无线网络名和帧率数据用于面板显示。HUD 没有向开发者发送这些数据或日程的功能。公开截图和日志之前请检查其中的网络名、地址、位置、应用名和个人内容。
 
-Users can remove the sensor task with `tools/uninstall_sensor_task.ps1`.
+## 默认联网行为和关闭方法
+
+| 功能 | 连接对象及用途 | 如何关闭 |
+| --- | --- | --- |
+| 自动定位 | 通过 HTTPS 访问 ipwho.is，失败时尝试 ipapi.co。服务商可看到请求来源 IP。按公网 IP 估算城市和坐标，结果在本机缓存约一天 | 关闭 weather.auto_location 并手动设置城市、经纬度和时区，或关闭天气 |
+| 天气和空气质量 | 将坐标和时区发送给 api.open-meteo.com、air-quality-api.open-meteo.com。默认约 10 分钟刷新，失败后重试 | 将 weather.enabled 改为 false |
+| 网络延迟 | 约每 5 秒向 223.5.5.5 的 TCP 53 端口尝试建立连接，失败时尝试 1.1.1.1。不发送 HUD 业务数据 | 将 network.latency_probe 改为 false，保留本机流量统计 |
+| 系统组件 | 未安装 WebView2 时，用户同意后才运行微软引导程序下载运行库。WebView2 或备用浏览器可能依据自身设置联网、检查更新 | 可拒绝下载并使用已有的 Edge 或 Chrome。相关组件由系统或浏览器管理 |
+
+修改配置后重启生效。关闭天气和延迟检测可以停用 HUD 主动发起的上述常规外部请求。历史缓存和本地日程不会因关闭功能或卸载程序而自动清空。如需删除，退出程序后备份需要的内容，再删除相应的数据文件。

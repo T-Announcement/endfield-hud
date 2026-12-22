@@ -8,6 +8,7 @@ JSON file that the task writes under ProgramData.
 from __future__ import annotations
 
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -34,7 +35,7 @@ class SensorBridge:
             except OSError:
                 continue
             age = now - stat.st_mtime
-            if age > 6.0:
+            if not -1 <= age <= 6.0 or stat.st_size > 65536:
                 continue
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
@@ -48,8 +49,17 @@ class SensorBridge:
                 self.last_path = path
         if best is None:
             return {"ok": False, "age": None, "reason": self.last_error}
-        cpu = best.get("cpu") or {}
-        gpu = best.get("gpu") or {}
+        def number(v):
+            return v if type(v) in (int, float) and -1e9 < v < 1e9 and math.isfinite(v) else None
+
+        def readings(key):
+            row = best.get(key)
+            if not isinstance(row, dict):
+                return {}
+            return {k: v[:256] if k == "name" and isinstance(v, str) else number(v)
+                    for k, v in row.items()}
+        cpu = readings("cpu")
+        gpu = readings("gpu")
         cpu_ok = cpu.get("temp") is not None or (cpu.get("power") or 0) > 0
         return {
             "ok": True,
@@ -57,4 +67,5 @@ class SensorBridge:
             "cpu": cpu,
             "gpu": gpu,
             "cpu_ok": bool(cpu_ok),
+            "battery_power_w": number(best.get("battery_power_w")),
         }

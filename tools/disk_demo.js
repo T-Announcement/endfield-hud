@@ -1,7 +1,7 @@
 // Render memory/disk panel with 2, 4 and 7 mock disks for layout review.
 // Uses the live HUD page/CSS; mock data lives only in this headless page.
 const path = require("path");
-const { chromium } = require("C:/Users/Announcement/.dsh/profiles/desktop/node_modules/playwright-core");
+const { chromium } = require("playwright");
 
 const root = path.resolve(__dirname, "..");
 const cases = [
@@ -12,12 +12,11 @@ const cases = [
 
 (async () => {
   const browser = await chromium.launch({
-    executablePath: "C:/Program Files/Google/Chrome/Application/chrome.exe",
     headless: true,
     args: ["--hide-scrollbars", "--disable-gpu", "--force-device-scale-factor=1"],
   });
   const page = await browser.newPage({ viewport: { width: 1680, height: 1050 }, deviceScaleFactor: 2 });
-  await page.goto("http://127.0.0.1:8765/", { waitUntil: "domcontentloaded", timeout: 20000 });
+  await page.goto(process.env.HUD_URL || "http://127.0.0.1:8765/", { waitUntil: "domcontentloaded", timeout: 20000 });
   await page.waitForTimeout(3500);
 
   for (const item of cases) {

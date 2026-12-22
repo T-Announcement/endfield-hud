@@ -1,47 +1,40 @@
-# Third-party notices
+# ENDFIELD HUD 2.0 third-party notices
 
-This project includes or links the following third-party components. Keep this
-file with any distributed copy.
+The Apache-2.0 license applies to the project code. See NOTICE for the separate
+terms applicable to the ENDFIELD fan graphics, icons, names and screenshots.
 
-## LibreHardwareMonitorLib 0.9.6
+## Windows distribution
 
-- Copyright: LibreHardwareMonitor contributors
-- License: **Mozilla Public License 2.0 (MPL-2.0)**
-- Source: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
-- Used by: `tools/sensorbridge` (CPU/GPU sensor bridge, no source modifications)
-- MPL-2.0: https://www.mozilla.org/en-US/MPL/2.0/
+- CPython is distributed under the Python Software Foundation license.
+- NumPy, psutil and SoundCard are distributed under BSD-style licenses.
+  NumPy includes additional numerical components and their license notices.
+- CFFI and pycparser have their own licenses. PyInstaller supplies the bootloader
+  under its GPL terms with the PyInstaller bootloader exception.
+- The distribution includes Python package notices under _internal/licenses and
+  the corresponding package metadata directories.
+- Microsoft Edge WebView2 SDK 1.0.3179.45 provides the x64 loader. The loader,
+  license and notice are included in _internal/tools/panel. The Microsoft
+  Evergreen Bootstrapper is supplied for optional installation of the runtime.
+  Microsoft components remain subject to the applicable Microsoft terms.
+  [Microsoft distribution guide](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution)
+- The Windows installer is compiled with [Inno Setup](https://jrsoftware.org/isinfo.php).
+- Windows, NVIDIA NVML, MSI Afterburner and RivaTuner Statistics Server are
+  external components. No GPU driver or hardware-monitoring utility is installed
+  by the 2.0 setup program.
 
-The bridge uses LibreHardwareMonitorLib to read hardware sensors. LHM's own
-kernel driver is used for CPU MSR access; it is installed/loaded by the
-`EndfieldHUD-Sensor` task. No LHM source files are modified in this project.
+## Weather and location
 
-## Transitive NuGet dependencies of the sensor bridge
+Weather data by [Open-Meteo](https://open-meteo.com/).
+Air quality data from the [Copernicus Atmosphere Monitoring Service](https://atmosphere.copernicus.eu/)
+via [Open-Meteo](https://open-meteo.com/en/docs/air-quality-api).
+The dashboard displays US AQI. Weather indicators are computed locally from
+forecast data. Approximate IP location comes from [ipwho.is](https://ipwho.is/)
+or [ipapi.co](https://ipapi.co/). See PRIVACY.md for controls.
 
-| Package | Version | License | Project |
-|---|---|---|---|
-| DiskInfoToolkit | 1.1.2 | MPL-2.0 | https://github.com/Blacktempel/DiskInfoToolkit |
-| RAMSPDToolkit-NDD | 1.4.2 | MPL-2.0 | https://github.com/Blacktempel/RAMSPDToolkit |
-| HidSharp | 2.6.4 | Apache-2.0 | https://software.seekye.com/hidsharp |
-| Mono.Posix.NETStandard | 1.0.0 | MIT | https://github.com/mono/mono |
-| System.Management | 10.0.0 | MIT | https://github.com/dotnet/dotnet |
+## Legacy optional sensor bridge
 
-## .NET
-
-- .NET 10 runtime / SDK, Copyright .NET Foundation and contributors, **MIT**.
-- https://github.com/dotnet/runtime
-- The framework-dependent bridge requires the .NET 10 Desktop Runtime on the
-  target machine. For redistribution, publish it self-contained or ship the
-  runtime with the installer.
-
-## Python packages used by the HUD
-
-| Package | License |
-|---|---|
-| numpy | BSD-3-Clause |
-| psutil | BSD-3-Clause |
-| soundcard | BSD-3-Clause |
-
-The HUD also uses the Python standard library, Windows APIs, and (optionally)
-MSI Afterburner / RTSS shared memory. MSI Afterburner and RTSS are **not**
-bundled or redistributed by this project; they are optional, user-installed
-fallbacks for CPU temperature and game FPS.
+The tools/sensorbridge source is retained for reference with earlier versions.
+It uses [LibreHardwareMonitorLib](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor)
+0.9.6 under MPL 2.0, without changes to its source, and .NET 10.
+The bridge, its NuGet dependencies and kernel driver are not packaged with HUD 2.0.
+The HUD can read an existing local sensor file when an older bridge is running.

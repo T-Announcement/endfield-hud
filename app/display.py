@@ -5,6 +5,7 @@ import ctypes
 import logging
 import os
 import subprocess
+import sys
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -97,24 +98,16 @@ def pick_screen(mode: str | int = "secondary") -> dict:
 
 def find_browser(cfg: dict) -> str:
     choice = str(cfg.get("display", {}).get("browser") or "auto").lower()
-    candidates = []
-    if choice not in ("auto", "chrome", "edge"):
-        candidates.append(Path(choice))
-    if choice in ("auto", "chrome"):
-        candidates += [
-            Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe"),
-            Path(r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe"),
-            Path.home() / r"AppData\Local\Google\Chrome\Application\chrome.exe",
-        ]
-    if choice in ("auto", "edge"):
-        candidates += [
-            Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
-            Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"),
-        ]
+    roots = [Path(os.environ[k]) for k in ("ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA")
+             if os.environ.get(k)]
+    names = {"edge": "Microsoft/Edge/Application/msedge.exe",
+             "chrome": "Google/Chrome/Application/chrome.exe"}
+    candidates = [root / path for key, path in names.items()
+                  if choice in ("auto", key) for root in roots]
     for candidate in candidates:
         if candidate.is_file():
             return str(candidate)
-    raise FileNotFoundError("Chrome/Edge not found")
+    raise FileNotFoundError("请安装 Microsoft Edge WebView2 Runtime 后重试。")
 
 
 def _title(hwnd) -> str:
@@ -154,12 +147,47 @@ def find_window(title_part: str = HUD_TITLE, pid: int | None = None) -> int | No
 
 def _strip_frame(hwnd) -> None:
     GWL_STYLE = -16
+    GWL_EXSTYLE = -20
     WS_CAPTION = 0x00C00000
     WS_THICKFRAME = 0x00040000
     WS_BORDER = 0x00800000
+    WS_EX_APPWINDOW = 0x00040000
+    WS_EX_TOOLWINDOW = 0x00000080
     style = user32.GetWindowLongPtrW(hwnd, GWL_STYLE)
     style = (style & ~WS_CAPTION & ~WS_THICKFRAME & ~WS_BORDER) & 0xFFFFFFFF
     user32.SetWindowLongPtrW(hwnd, GWL_STYLE, style)
+    # Hide the HUD from the taskbar and Alt+Tab.  Keep the window visible.
+    exstyle = user32.GetWindowLongPtrW(hwnd, GWL_EXSTYLE)
+    exstyle = ((exstyle & ~WS_EX_APPWINDOW) | WS_EX_TOOLWINDOW) & 0xFFFFFFFF
+    user32.SetWindowLongPtrW(hwnd, GWL_EXSTYLE, exstyle)
+
+
+def remove_hud_button(hwnd):
+    """Withdraw Chrome's already-registered taskbar button without hiding the HUD."""
+    if _title(hwnd) != HUD_TITLE or not user32.GetWindowLongPtrW(hwnd, -20) & 0x80:
+        return False
+    from uuid import UUID
+    ole = ctypes.OleDLL('ole32')
+    try:
+        ole.CoInitialize(None)
+    except OSError:
+        return False
+    obj = ctypes.c_void_p()
+    try:
+        clsid = UUID('56FDF344-FD6D-11D0-958A-006097C9A090').bytes_le
+        iid = UUID('56FDF342-FD6D-11D0-958A-006097C9A090').bytes_le
+        ole.CoCreateInstance(clsid, None, 1, iid, ctypes.byref(obj))
+        table = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+        method = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p)
+        try:
+            delete_tab = ctypes.WINFUNCTYPE(ctypes.c_long, ctypes.c_void_p, wintypes.HWND)(table[5])
+            return method(table[3])(obj) >= 0 and delete_tab(obj, hwnd) >= 0
+        finally:
+            method(table[2])(obj)
+    except OSError:
+        return False
+    finally:
+        ctypes.windll.ole32.CoUninitialize()
 
 
 def place_window(hwnd, bounds: tuple[int, int, int, int], no_activate: bool = True) -> bool:
@@ -200,18 +228,43 @@ def browser_args(cfg: dict, port: int, screen: dict) -> tuple[list[str], Path]:
         "--disable-renderer-backgrounding",
         "--disable-backgrounding-occluded-windows",
         "--autoplay-policy=no-user-gesture-required",
+        # Keep the HUD shell small: one renderer, a capped JS heap, and none of
+        # the background services a normal browser tab would start.
+        "--renderer-process-limit=1",
+        "--js-flags=--max-old-space-size=192 --max-semi-space-size=8",
+        "--disable-extensions",
+        "--disable-domain-reliability",
+        "--disable-breakpad",
+        "--no-pings",
+        "--disable-gpu-shader-disk-cache",
+        "--disk-cache-size=8388608",
     ]
     if cfg.get("display", {}).get("fullscreen", True):
         args.append("--start-fullscreen")
+    if screen.get("handle"):
+        from .panel import _scale
+        factor = _scale(cfg.get("display", {}), screen)
+        if factor:
+            args.append("--force-device-scale-factor=" + str(factor))
     return args, profile
 
 
 def open_hud(cfg: dict, port: int, no_activate: bool = True) -> dict:
-    existing = find_window(HUD_TITLE)
-    if existing:
+    from . import browser as hud_browser
+
+    from .config import WORK_DIR as work_dir
+
+    # Reuse a window only when it belongs to our recorded browser process.
+    roots = hud_browser.alive_roots(cfg, Path(__file__).resolve().parent.parent, port, work_dir)
+    existing = find_window(HUD_TITLE, pid=roots[0].pid) if roots else None
+    if existing and roots:
         focus_window(existing)
-        LOG.info("focused existing HUD window hwnd=%s", existing)
-        return {"mode": "focus", "hwnd": existing}
+        remove_hud_button(existing)
+        LOG.info("focused existing HUD window hwnd=%s pid=%s", existing, roots[0].pid)
+        return {"mode": "focus", "hwnd": existing, "pid": roots[0].pid}
+    if roots:
+        # Stale window with no handle: drop the old tree before starting over.
+        hud_browser.stop_all(cfg, Path(__file__).resolve().parent.parent, port, work_dir)
 
     mode = cfg.get("display", {}).get("mode", "secondary")
     screen = pick_screen(mode)
@@ -221,20 +274,28 @@ def open_hud(cfg: dict, port: int, no_activate: bool = True) -> dict:
     # Do not force a minimized/hidden startup: Chrome silently exits for some
     # app-mode + STARTUPINFO combinations.  The window is re-styled and placed below.
     proc = subprocess.Popen([browser] + args, cwd=str(Path(browser).parent), close_fds=True)
+    hud_browser.record(proc.pid, profile, hud_browser.app_url(port), work_dir)
 
     hwnd = None
     deadline = time.time() + 12
     while time.time() < deadline:
-        hwnd = find_window(HUD_TITLE, pid=proc.pid) or find_window(HUD_TITLE)
+        hwnd = find_window(HUD_TITLE, pid=proc.pid)
         if hwnd:
             break
         time.sleep(0.4)
     if hwnd:
         place_window(hwnd, screen["bounds"], no_activate=no_activate)
+        remove_hud_button(hwnd)
+        time.sleep(1.5)
+        if _title(hwnd) == HUD_TITLE:
+            _strip_frame(hwnd)
+            remove_hud_button(hwnd)
         LOG.info("placed HUD hwnd=%s bounds=%s", hwnd, screen["bounds"])
-        return {"mode": "launch", "hwnd": hwnd, "screen": screen, "browser": browser, "profile": str(profile)}
+        return {"mode": "launch", "hwnd": hwnd, "pid": proc.pid, "screen": screen,
+                "browser": browser, "profile": str(profile)}
     LOG.warning("browser launched but HUD window was not found in time")
-    return {"mode": "launch-unplaced", "screen": screen, "browser": browser, "profile": str(profile)}
+    return {"mode": "launch-unplaced", "pid": proc.pid, "screen": screen,
+            "browser": browser, "profile": str(profile)}
 
 
 def print_plan(cfg: dict) -> None:

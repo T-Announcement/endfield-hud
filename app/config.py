@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -20,9 +21,8 @@ def _writable_base(exe_dir: Path) -> Path:
         try:
             data = base / "data"
             data.mkdir(parents=True, exist_ok=True)
-            probe = data / ".write-test"
-            probe.write_text("ok", encoding="ascii")
-            probe.unlink()
+            with tempfile.NamedTemporaryFile(dir=data):
+                pass
             return base
         except OSError:
             continue
@@ -39,49 +39,36 @@ if FROZEN:
     WORK_DIR = DATA_DIR / "work"
     CONFIG_PATH = DATA_DIR / "config.json"
 else:
-    # Keep the source checkout self-contained; packaged builds use LocalAppData.
-    DATA_DIR = ROOT
-    WORK_DIR = ROOT / "work"
-    CONFIG_PATH = ROOT / "config.json"
+    # Keep source checkout data self-contained.
+    DATA_DIR = ROOT / "data"
+    WORK_DIR = DATA_DIR / "work"
+    CONFIG_PATH = DATA_DIR / "config.json"
 
-DEFAULTS: dict = {
-    "host": "127.0.0.1",
-    "port": 8765,
-    "weather": {
-        "city": "北京 · 海淀",
-        "latitude": 39.98,
-        "longitude": 116.31,
-        "timezone": "Asia/Shanghai",
-        "refresh_minutes": 10,
-        "auto_location": False,
-    },
-    "audio": {
-        "enabled": True,
-        "bands": 56,
-        "wave_points": 64,
-        "samplerate": 48000,
-    },
-    "afterburner": {
-        "auto_start": True,
-        "install_dir": "C:\\Program Files (x86)\\MSI Afterburner",
-        "rtss_dir": "C:\\Program Files (x86)\\RivaTuner Statistics Server",
-        "gpu_prefix": "GPU1",
-        "gpu_match": "NVIDIA",
-    },
-    "display": {
-        "mode": "secondary",
-        "fullscreen": True,
-        "browser": "auto",
-        "browser_profile": "%LOCALAPPDATA%\\EndfieldHUD\\browser",
-    },
-    "power": {
-        "total_estimate": False,
-    },
-    "ui": {
-        "show_power": False,
-    },
-    "fps_ignore": ["chrome.exe", "msedge.exe", "firefox.exe", "explorer.exe", "dwm.exe"],
-}
+DEFAULTS: dict = {'host': '127.0.0.1',
+ 'port': 8765,
+ 'weather': {'enabled': True,
+             'auto_location': True,
+             'city': '',
+             'latitude': None,
+             'longitude': None,
+             'timezone': 'auto',
+             'refresh_minutes': 10},
+ 'audio': {'enabled': True, 'bands': 56, 'wave_points': 64, 'samplerate': 48000},
+ 'display': {'mode': 'secondary',
+             'fullscreen': True,
+             'browser': 'auto',
+             'panel_scale': 'auto'},
+ 'fps': {'auto_start_rtss': False, 'screen': 'primary'},
+ 'afterburner': {'auto_start': False, 'gpu_prefix': 'GPU1'},
+ 'fps_ignore': ['chrome.exe',
+                'msedge.exe',
+                'msedgewebview2.exe',
+                'firefox.exe',
+                'DesktopOverlayHost.exe',
+                'DesktopOverlayHost64.exe',
+                'explorer.exe',
+                'dwm.exe'],
+ 'network': {'latency_probe': True}}
 
 
 def _merge(base: dict, override: dict) -> dict:
@@ -96,18 +83,43 @@ def _merge(base: dict, override: dict) -> dict:
 def load_config(path: str | Path | None = None) -> dict:
     cfg = copy.deepcopy(DEFAULTS)
     p = Path(path) if path else CONFIG_PATH
-    if not p.exists() and path is None and FROZEN:
-        bundled = ROOT / "config.json"
+    if not p.exists() and path is None:
+        bundled = ROOT / "config-public.json"
         if bundled.exists():
             try:
                 p.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(bundled, p)
+                shutil.copyfile(bundled, p)
             except Exception:
                 pass
     if p.exists():
         try:
-            _merge(cfg, json.loads(p.read_text(encoding="utf-8")))
+            _merge(cfg, json.loads(p.read_text(encoding="utf-8-sig")))
         except Exception as exc:  # noqa: BLE001 - bad config must not kill the HUD
             print(f"[config] ignored invalid {p}: {exc}")
+    # Old public installers used fixed host, hardware and location defaults.
+    cfg["host"] = "127.0.0.1"
+    for key, default in DEFAULTS.items():
+        if not isinstance(cfg.get(key), type(default)):
+            cfg[key] = copy.deepcopy(default)
+    cfg["fps_ignore"] = [x for x in cfg["fps_ignore"] if isinstance(x, str)]
+    if not 1 <= cfg["port"] <= 65535 or isinstance(cfg["port"], bool):
+        cfg["port"] = DEFAULTS["port"]
+    for key, lo, hi in (("bands", 8, 128), ("wave_points", 8, 512), ("samplerate", 8000, 192000)):
+        raw = cfg["audio"].get(key)
+        if not isinstance(raw, int) or not lo <= raw <= hi:
+            cfg["audio"][key] = DEFAULTS["audio"][key]
+    weather = cfg["weather"]
+    if type(weather.get("refresh_minutes")) is not int or not 1 <= weather["refresh_minutes"] <= 1440:
+        weather["refresh_minutes"] = 10
+    for key in ("browser", "mode", "panel_scale"):
+        if not isinstance(cfg["display"].get(key), (int, float, str)):
+            cfg["display"][key] = DEFAULTS["display"][key]
+    # 2.0 consumes optional shared sources, never starts them on the user's behalf.
+    cfg["afterburner"]["auto_start"] = False
+    cfg["fps"]["auto_start_rtss"] = False
+    cfg["power"] = {"total_estimate": False}
+    cfg["ui"] = {"show_power": True}
+    if cfg["display"]["browser"] not in ("auto", "webview2", "edge", "chrome"):
+        cfg["display"]["browser"] = "auto"
     WORK_DIR.mkdir(parents=True, exist_ok=True)
     return cfg
