@@ -53,7 +53,10 @@ class Configuration(CleanDirectory):
 
     def test_old_or_broken_config(self):
         config.CONFIG_PATH.write_text("{", encoding="utf8")
-        self.assertEqual(config.load_config()["port"], 8765)
+        with self.assertLogs("endfield.config", level="WARNING") as messages:
+            self.assertEqual(config.load_config()["port"], 8765)
+        self.assertNotIn(str(self.root), messages.output[0])
+        messages.output[0].encode("ascii")
         config.CONFIG_PATH.write_text(json.dumps({
             "audio": {"bands": -9}, "display": None, "weather": 1,
             "host": "0.0.0.0", "fps_ignore": [None, "explorer.exe"], "port": 100000,

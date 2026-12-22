@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import copy
 import json
+import logging
 import os
 import shutil
 import sys
@@ -95,7 +96,8 @@ def load_config(path: str | Path | None = None) -> dict:
         try:
             _merge(cfg, json.loads(p.read_text(encoding="utf-8-sig")))
         except Exception as exc:  # noqa: BLE001 - bad config must not kill the HUD
-            print(f"[config] ignored invalid {p}: {exc}")
+            logging.getLogger("endfield.config").warning("Invalid configuration (%s), using defaults",
+                                                         type(exc).__name__)
     # Old public installers used fixed host, hardware and location defaults.
     cfg["host"] = "127.0.0.1"
     for key, default in DEFAULTS.items():
